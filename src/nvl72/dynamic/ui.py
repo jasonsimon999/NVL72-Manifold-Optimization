@@ -44,8 +44,8 @@ def render(root):
         st.markdown('## Dynamic controls')
         st.caption('Choose a workload and run. Defaults are ready to use.')
         selection=st.selectbox('Passive reference design',options,key='dynamic_reference',help='Default: the fixed-page two-class design at 120 L/min, with compute Kh=0 and switch Kh=180 million Pa/(kg/s)². Convert to fixed bores once; reuse them for all events. No per-tray reoptimization. Select Current to use an explicitly modified fixed-page design.')
-        scenario=st.selectbox('Workload / service event',['rack_step','localized','remove_several','reinstall'],key='dynamic_scenario',format_func=lambda x:{'rack_step':'Heat spike — all compute trays to full load','localized':'Heat spike — selected compute group','remove_several':'Service — remove three compute trays','reinstall':'Service — remove and reconnect one tray'}[x],help='Identical heat and service schedules for both designs. Full load means the configured reference power, not a verified worst-case chip specification.')
-        duration=st.number_input('Simulation duration · s',60.,3600.,300.,60.,key='dynamic_duration',help='Longer runs expose actuator travel and recovery behavior.')
+        scenario=st.selectbox('Workload / service event',['rack_step','localized','steady','remove_several','reinstall'],key='dynamic_scenario',format_func=lambda x:{'steady':'Sustained load — no spike','rack_step':'Heat spike — all compute trays to full load','localized':'Heat spike — selected compute group','remove_several':'Service — remove three compute trays','reinstall':'Service — remove and reconnect one tray'}[x],help='Identical heat and service schedules for both designs. Full load means the configured reference power, not a verified worst-case chip specification.')
+        duration=st.number_input('Simulation duration · s',60.,3600.,600.,60.,key='dynamic_duration',help='Longer runs expose actuator travel and recovery behavior.')
         with st.expander('Control strategy & pump — advanced'):
             controller=st.selectbox('Active control strategy',['optimized','combined','feedforward','reactive'],index=0,key='dynamic_controller',format_func=lambda x:{'optimized':'Network-balanced diameter control','combined':'Power + temperature feedback','feedforward':'Power target + flow tracking','reactive':'Temperature PI'}[x],help='Evaluate every full-open path at target flows, then add the resistance needed to balance all paths. Real actuator response and pump limits remain. Fixed hardware is retained if no qualifying improvement is found.')
             pump=st.selectbox('Pump control — same for both designs',['demand','constant_speed','constant_dp'],key='dynamic_pump',format_func=lambda x:{'demand':'Demand-following variable speed','constant_speed':'Constant speed','constant_dp':'Constant differential pressure'}[x],help='Both designs use the same pump policy. This is a coupled network solve, not an assumed pump-power ratio.')
@@ -80,9 +80,9 @@ def render(root):
         s=dict(deepcopy(DEFAULTS),scenario=scenario,controller=controller,pump_mode=pump,duration_s=duration,electricity_per_kWh=price,cost_case=cost_case)
         with st.expander('Heat spike / service timing',expanded=True):
             s['event_s']=st.number_input('Event starts · s',min_value=0.,value=min(100.,duration/3),key='dynamic_event_s')
-            s['spike_s']=st.number_input('Heat spike lasts · s',min_value=1.,value=40.,key='dynamic_spike_s')
+            s['spike_s']=st.number_input('Heat spike lasts · s',min_value=1.,value=120.,key='dynamic_spike_s')
             s['reconnect_s']=st.number_input('Preset tray returns · s',min_value=0.,value=min(200.,duration*2/3),key='dynamic_reconnect_s')
-            st.caption('Spikes raise compute heat from 30% to 100% of configured reference load. Switch heat stays at reference. Choose individual service trays above to combine servicing with either spike.')
+            st.caption('Default engineering test: 70% → 100% compute load, with a 120 s pulse. This is a higher-utilization sensitivity case, not a measured workload. Switch heat stays at reference. Set low_load / high_load below, or choose Sustained load to remove the pulse.')
         with st.expander('Advanced simulation settings'):
             st.caption('All settings are available here. Fractions run from 0 to 1. Use smaller timesteps to check transient accuracy. The motorized actuator default takes 90 s for a full stroke; faster valves must be justified separately.')
             groups={
@@ -175,7 +175,7 @@ def render(root):
         rows.extend([dict(Measure='Hardware CAPEX · $',Fixed=e['fixed_capex'],Active=e['active_capex'],Difference=e['incremental_capex']),dict(Measure='Annual operating cost · $',Fixed=e['annual_fixed_cost'],Active=e['annual_active_cost'],Difference=-e['annual_savings'])])
         st.dataframe(pd.DataFrame(rows),hide_index=True,width='stretch',column_config={**{key:st.column_config.NumberColumn(format='%.3f') for key in ('Fixed','Difference')},'Active':st.column_config.NumberColumn('Selected',format='%.3f')})
         cards=st.columns(2)
-        cards[0].metric('Pump energy reduction',f"{b['pump_reduction_percent']:.1f}%" if b['pump_reduction_percent'] is not None else 'N/A')
+        cards[0].metric('Selected design: pump reduction',f"{b['pump_reduction_percent']:.1f}%" if b['pump_reduction_percent'] is not None else 'N/A')
         cards[1].metric('Net savings / rack IT power',f"{b['savings_percent_IT']:.3f}%" if b['savings_percent_IT'] is not None else 'N/A')
         st.caption('Net savings subtract valve and electronics electricity. Flow mismatch penalizes both excess and insufficient flow: a large RMS does not by itself mean overheating. Check temperature limits and signed flow differences too.')
         st.caption(f"Comparison score: fixed {opt.get('fixed_score',float('nan')):.3f} · active trial {opt.get('active_trial_score',float('nan')):.3f}. The score is a transparent weighted screen, not a global optimum.")
@@ -192,7 +192,17 @@ def render(root):
                 {'Output':'Optimization score','Meaning':'Weighted, dimensionless comparison used to decide whether active control is accepted.','Prefer':'Lower'},
             ]),hide_index=True,width='stretch')
     raw=r['active_candidate']['summary'];base=r['fixed']['summary']
+    st.subheader('Put the savings in context')
+    t=r['fixed']['time_s'];heat=r['fixed']['liquid_W'].sum(axis=1)
+    mean_heat=float(np.sum(heat[1:])*s['dt_s']/t[-1])/1000
+    st.caption(f'Average applied liquid heat: {mean_heat:.1f} kW; peak: {heat.max()/1000:.1f} kW. Savings apply to this event history, not automatically to annual operation. Fixed hardware also uses the selected pump policy; fixed orifices do not imply fixed pump speed.')
+    st.caption('The default 180 restriction is a legacy reference, not a proven optimal fixed design for this workload. For a fair claim, commission fixed bores and pump controls against representative operating conditions, then freeze them for independent tests. Use Advanced studies → Fairness check to compare sustained 30%, 70%, and 100% loads plus short and long pulses.')
+
     st.subheader('Did active cooling help?')
+    raw_saving_pct=100*(base['average_pump_W']-raw['average_pump_W'])/base['average_pump_W'] if base['average_pump_W']>0 else 0.
+    st.metric('Actual active trial: pump reduction',f'{raw_saving_pct:.1f}%')
+    st.caption('This is the simulated active hardware before the recommendation filter. A positive saving does not imply every performance metric improved; the selected design may still be fixed.')
+
     peak_gain=base['peak_chip_C']-raw['peak_chip_C'];mean_gain=base['mean_chip_C']-raw['mean_chip_C']
     st.write(f"Raw active trial: peak tray temperature is {peak_gain:+.2f} °C cooler; mean tray temperature is {mean_gain:+.2f} °C cooler. Positive values are reductions; negative values mean hotter.")
     net_gain=base['average_aux_W']-raw['average_aux_W']
@@ -294,7 +304,7 @@ def render(root):
             st.caption('Dripless-QD closure sets disconnected flow exactly to zero and disables its heat input. Detached stored temperatures are tracked but excluded from operating thermal screens. Reinstallation ramps connection area and tray power; its warm trapped coolant is included again. Air purge, water hammer and residual spill volumes are not modeled.')
     with explore:
         st.caption('These studies run explicitly so normal controls remain responsive. They can take several minutes. Each study preserves the selected passive hardware; no controller is assumed superior.')
-        choices={'Workload scenarios':studies.scenario_study,'Controllers × pump modes':studies.strategy_study,
+        choices={'Fairness check — sustained loads & pulses':studies.fairness_study,'Workload scenarios':studies.scenario_study,'Controllers × pump modes':studies.strategy_study,
                  'Failure / failsafe comparison':studies.failure_study,'Sensitivity tornado':studies.sensitivity_study,
                  'Break-even operating conditions':studies.break_even_study,'Sustained thermal capacity':studies.capacity_study}
         choice=st.selectbox('Study',list(choices))

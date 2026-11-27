@@ -3,8 +3,8 @@ from copy import deepcopy
 
 DEFAULTS = {
     'service_events': [],
-    'duration_s': 300., 'dt_s': 2., 'seed': 72, 'scenario': 'rack_step',
-    'low_load': .3, 'high_load': 1., 'spike_s': 40., 'duty': .4,
+    'duration_s': 600., 'dt_s': 2., 'seed': 72, 'scenario': 'rack_step',
+    'low_load': .7, 'high_load': 1., 'spike_s': 120., 'duty': .4,
     'correlation': .4, 'ramp_per_s': .2, 'localized_count': 4,
     'compute_power_scale': 1., 'switch_power_scale': 1.,
     'compute_liquid_fraction': 1., 'switch_liquid_fraction': 1.,

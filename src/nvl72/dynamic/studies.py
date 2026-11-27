@@ -161,3 +161,27 @@ def grouped_design_study(c, s, progress=None):
             rows.append(row)
         if progress:progress((j+1)/len(jobs))
     return rows
+
+
+def fairness_study(c, s, progress=None):
+    """Same frozen hardware/pump policy; no baseline fitting to each event."""
+    rows=[]
+    cases=[('Sustained 30%',dict(scenario='steady',high_load=.3,low_load=.3)),
+           ('Sustained 70%',dict(scenario='steady',high_load=.7,low_load=.7)),
+           ('Sustained 100%',dict(scenario='steady',high_load=1.,low_load=1.)),
+           ('70–100% short pulse',dict(scenario='rack_step',low_load=.7,high_load=1.,event_s=100.,spike_s=40.)),
+           ('70–100% sustained pulse',dict(scenario='rack_step',low_load=.7,high_load=1.,event_s=100.,spike_s=300.))]
+    for i,(name,extra) in enumerate(cases):
+        cfg=dict(s,duration_s=600.,service_events=[],failure='none');cfg.update(extra)
+        try:
+            r=run_comparison(c,cfg);f=r['fixed']['summary'];a=r['active_candidate']['summary']
+            rows.append(dict(case=name,average_IT_kW=f['average_IT_W']/1000,
+                fixed_pump_W=f['average_pump_W'],raw_active_pump_W=a['average_pump_W'],
+                raw_pump_saving_pct=100*(f['average_pump_W']-a['average_pump_W'])/max(f['average_pump_W'],1e-12),
+                raw_net_saving_W=f['average_aux_W']-a['average_aux_W'],
+                fixed_thermal_pass=f['thermal_pass'],active_thermal_pass=a['thermal_pass'],
+                fixed_peak_C=f['peak_chip_C'],active_peak_C=a['peak_chip_C'],
+                selected_from=r['optimization']['selected_from']))
+        except (ValueError,RuntimeError) as exc:rows.append(dict(case=name,error=str(exc)))
+        if progress:progress((i+1)/len(cases))
+    return rows

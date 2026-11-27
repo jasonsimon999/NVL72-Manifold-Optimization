@@ -1,0 +1,67 @@
+[
+  {
+    "case": "Sustained 30%",
+    "average_IT_kW": 42.48,
+    "fixed_pump_W": 270.6378976993915,
+    "raw_active_pump_W": 22.11340356847508,
+    "raw_pump_saving_pct": 91.82915483882552,
+    "raw_net_saving_W": 227.3784941309164,
+    "fixed_thermal_pass": true,
+    "active_thermal_pass": true,
+    "fixed_peak_C": 69.87514066953823,
+    "active_peak_C": 69.86752739593801,
+    "selected_from": "fixed"
+  },
+  {
+    "case": "Sustained 70%",
+    "average_IT_kW": 84.24,
+    "fixed_pump_W": 270.6378976993915,
+    "raw_active_pump_W": 116.80365454441186,
+    "raw_pump_saving_pct": 56.84135313741225,
+    "raw_net_saving_W": 136.04690982164627,
+    "fixed_thermal_pass": true,
+    "active_thermal_pass": true,
+    "fixed_peak_C": 69.87514066953823,
+    "active_peak_C": 70.83301567056557,
+    "selected_from": "fixed"
+  },
+  {
+    "case": "Sustained 100%",
+    "average_IT_kW": 115.56,
+    "fixed_pump_W": 385.0386696454461,
+    "raw_active_pump_W": 381.5855266954791,
+    "raw_pump_saving_pct": 0.8968301685507976,
+    "raw_net_saving_W": -14.891523716699623,
+    "fixed_thermal_pass": true,
+    "active_thermal_pass": true,
+    "fixed_peak_C": 77.02418429415414,
+    "active_peak_C": 78.06144088429049,
+    "selected_from": "fixed"
+  },
+  {
+    "case": "70\u2013100% short pulse",
+    "average_IT_kW": 86.328,
+    "fixed_pump_W": 278.17529500475587,
+    "raw_active_pump_W": 138.53068422250826,
+    "raw_pump_saving_pct": 50.20022025315374,
+    "raw_net_saving_W": 119.2062774489143,
+    "fixed_thermal_pass": true,
+    "active_thermal_pass": true,
+    "fixed_peak_C": 70.69057405055015,
+    "active_peak_C": 72.3773335245458,
+    "selected_from": "fixed"
+  },
+  {
+    "case": "70\u2013100% sustained pulse",
+    "average_IT_kW": 99.9,
+    "fixed_pump_W": 328.488148613351,
+    "raw_active_pump_W": 254.401080811015,
+    "raw_pump_saving_pct": 22.553954568857407,
+    "raw_net_saving_W": 53.076734469002645,
+    "fixed_thermal_pass": true,
+    "active_thermal_pass": true,
+    "fixed_peak_C": 76.37549921979816,
+    "active_peak_C": 76.43667974458734,
+    "selected_from": "fixed"
+  }
+]

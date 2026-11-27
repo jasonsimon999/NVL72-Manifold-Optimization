@@ -143,7 +143,7 @@ def test_spike_preserves_requested_duration():
     s=settings(scenario='rack_step',duration_s=100.,event_s=70.,spike_s=30.)
     t,u,_=generate(['compute','switch'],s)
     assert np.all(u[(t>=80)&(t<100),0]==s['high_load'])
-    t,u,_=generate(['compute'],settings(scenario='bursts',duty=0.))
+    t,u,_=generate(['compute'],settings(scenario='bursts',duty=0.,low_load=.3))
     assert np.all(u==.3)
 
 
