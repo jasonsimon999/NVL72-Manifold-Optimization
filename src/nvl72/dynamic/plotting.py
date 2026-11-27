@@ -145,3 +145,106 @@ def tray_audit(result,tray):
     axes[0].set_title(f"{fixed['ids'][tray]} — same heat, fixed versus moving bore")
     axes[-1].set_xlabel('Time · s')
     return fig
+
+# Class summaries keep the main view readable without hiding a hot tray.
+CLASS_COLORS = {'compute': '#008575', 'switch': '#7655a3'}
+
+def class_series(run, key, reduction='sum', connected_only=False):
+    values = np.asarray(run[key], dtype=float)
+    output = {}
+    for kind in CLASS_COLORS:
+        mask = np.asarray(run['kinds']) == kind
+        data = values[:, mask]
+        live = run['connected'][:, mask] > 0
+        if connected_only:
+            data = np.where(live, data, np.nan)
+        count = np.sum(np.isfinite(data), axis=1)
+        if reduction == 'sum':
+            y = np.nansum(data, axis=1)
+        elif reduction == 'mean':
+            y = np.divide(np.nansum(data, axis=1), count,
+                          out=np.full(len(data), np.nan), where=count > 0)
+        else:
+            y = np.max(np.where(np.isfinite(data), data, -np.inf), axis=1)
+            y[count == 0] = np.nan
+        output[kind] = y
+    return output
+
+def _clean_axis(ax, title, unit):
+    ax.set(title=title, xlabel='Time · s', ylabel=unit)
+    ax.grid(alpha=.15);ax.spines[['top','right']].set_visible(False)
+    ax.legend(fontsize=9)
+
+def grouped_loads(result):
+    run=result['fixed'];fig,axes=plt.subplots(1,2,figsize=(12,3.6),constrained_layout=True)
+    for ax,key,title in zip(axes,['liquid_W','electrical_W'],['Applied heat entering coolant','Applied electrical load']):
+        for kind,y in class_series(run,key).items():
+            ax.step(run['time_s'],y/1000,where='pre',color=CLASS_COLORS[kind],label=kind.title(),lw=2)
+        _clean_axis(ax,title,'Total for tray group · kW')
+    return fig
+
+def grouped_response(result, variable):
+    fixed=result['fixed'];active=result.get('active_candidate',result['active'])
+    specs={'temperature': [('chip_C','Hottest connected solid node','°C','max',True),('outlet_C','Hottest connected coolant outlet','°C','max',True)],
+           'flow': [('flow_LPM','Delivered group flow','L/min','sum',False)],
+           'bores': [('orifice_diameter_mm','Mean connected bore diameter','mm','mean',True)]}
+    panels=specs[variable]
+    fig,axes=plt.subplots(len(panels),2,figsize=(12,3.3*len(panels)),squeeze=False,constrained_layout=True)
+    for row,(key,title,unit,reduce,live) in enumerate(panels):
+        for col,(run,label) in enumerate([(fixed,'Fixed orifices'),(active,'Actual active trial')]):
+            ax=axes[row,col]
+            for kind,y in class_series(run,key,reduce,live).items():
+                ax.plot(run['time_s'],y,color=CLASS_COLORS[kind],label=kind.title(),lw=2)
+            if variable=='temperature':
+                limit=result['settings']['chip_limit_C' if key=='chip_C' else 'outlet_limit_C']
+                ax.axhline(limit,color='#bc3c42',ls=':',label=f'Limit {limit:g} °C')
+            _clean_axis(ax,label+' — '+title,unit)
+        limits=[ax.get_ylim() for ax in axes[row]]
+        for ax in axes[row]:ax.set_ylim(min(x[0] for x in limits),max(x[1] for x in limits))
+    return fig
+
+def hydraulic_history(result):
+    fig,axes=plt.subplots(2,2,figsize=(12,7),constrained_layout=True)
+    specs=[('Total rack flow','L/min',lambda r:r['flow_LPM'].sum(axis=1)),
+           ('Pump differential pressure','kPa',lambda r:r['head_Pa']/1000),
+           ('Pump electricity','W',lambda r:r['pump_W']),
+           ('Pump + valves + electronics','W',lambda r:r['pump_W']+r['valve_W'])]
+    for ax,(title,unit,fn) in zip(axes.flat,specs):
+        for run,color,style,label in [(result['fixed'],'#667085','--','Fixed'),(result.get('active_candidate',result['active']),'#008575','-','Actual active trial')]:
+            ax.plot(run['time_s'],fn(run),color=color,ls=style,label=label,lw=2)
+        _clean_axis(ax,title,unit)
+    return fig
+
+def design_sweep_figures(rows):
+    """Failed thermal points remain visible; never connect through failed solves."""
+    fig,axes=plt.subplots(1,3,figsize=(15,4),constrained_layout=True)
+    for ax,kind,title,xlabel in zip(axes,['pressure','compute','switch'],
+            ['Pump pressure setting','Compute bore sizing','Switch bore sizing'],
+            ['Pressure setpoint · kPa','Mean compute bore · mm','Mean switch bore · mm']):
+        for design,color,style in [('fixed','#667085','--'),('active','#008575','-')]:
+            data=sorted([r for r in rows if r['sweep']==kind and r['design']==design],key=lambda r:r['x'])
+            ax.plot([r['x'] for r in data],[r.get('J',np.nan) for r in data],ls=style,color=color,label='Fixed' if design=='fixed' else 'Actual active trial')
+            for r in data:
+                if 'J' in r:ax.scatter(r['x'],r['J'],color=color,marker='o' if r['thermal_pass'] else 'x',s=45)
+        ax.set(title=title,xlabel=xlabel,ylabel='Pump power / IT load · W/kW');ax.grid(alpha=.15);ax.legend(fontsize=8)
+    maps,axs=plt.subplots(1,2,figsize=(12,4.5),constrained_layout=True)
+    data=[r for r in rows if r['sweep']=='map'];finite=[r['J'] for r in data if 'J' in r]
+    for ax,design in zip(axs,['fixed','active']):
+        ds=[r for r in data if r['design']==design];xs=sorted(set(r['compute_mm'] for r in ds));ys=sorted(set(r['switch_mm'] for r in ds))
+        z=np.full((len(ys),len(xs)),np.nan)
+        for r in ds:
+            if 'J' in r:z[ys.index(r['switch_mm']),xs.index(r['compute_mm'])]=r['J']
+        im=ax.imshow(z,origin='lower',aspect='auto',cmap='viridis',vmin=min(finite) if finite else 0,vmax=max(finite) if finite else 1)
+        ax.set_xticks(range(len(xs)),[f'{x:.2f}' for x in xs]);ax.set_yticks(range(len(ys)),[f'{y:.2f}' for y in ys])
+        for r in ds:
+            label=f"{r['J']:.2f}"+(' ×' if not r['thermal_pass'] else '') if 'J' in r else 'failed'
+            ax.text(xs.index(r['compute_mm']),ys.index(r['switch_mm']),label,ha='center',va='center',color='white',bbox=dict(facecolor='black',alpha=.35,edgecolor='none'),fontsize=10)
+        ax.set(title='Fixed orifices' if design=='fixed' else 'Actual active trial',xlabel='Mean compute baseline bore · mm',ylabel='Mean switch baseline bore · mm')
+    maps.colorbar(im,ax=axs,label='Pump power / IT load · W/kW')
+    flowfig,ax=plt.subplots(figsize=(8,4),constrained_layout=True)
+    for design,color,style in [('fixed','#667085','--'),('active','#008575','-')]:
+        ds=sorted([r for r in rows if r['sweep']=='pressure' and r['design']==design and 'J' in r],key=lambda r:r['x'])
+        ax.plot([r['average_flow_LPM'] for r in ds],[r['J'] for r in ds],color=color,ls=style,label='Fixed' if design=='fixed' else 'Actual active trial')
+        for r in ds:ax.scatter(r['average_flow_LPM'],r['J'],color=color,marker='o' if r['thermal_pass'] else 'x')
+    ax.set(title='Flow and pumping response to pressure settings',xlabel='Resulting average rack flow · L/min',ylabel='Pump power / IT load · W/kW');ax.legend();ax.grid(alpha=.15)
+    return fig,flowfig,maps

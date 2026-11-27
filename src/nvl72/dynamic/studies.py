@@ -115,3 +115,49 @@ def capacity_study(c,s):
                          settled=drift<.02,drift_K_s=drift,upper_search_bound_reached=ok,
                          note='Thermal-only finite-horizon screen. Rating cap is not HX/site qualification; no IT performance prediction.'))
     return rows
+
+def grouped_design_study(c, s, progress=None):
+    """Grouped hardware sensitivity; raw active response, never winner fallback.
+
+    Pressure sweep uses constant-dP control explicitly; bore sweeps preserve
+    the entered pump policy. Full time histories are solved for each candidate.
+    Existing bores are frozen once, then scaled with a pipe-ID cap.
+    """
+    p=prepare(c,s)
+    rows=[]
+    jobs=[('pressure',v,1.,1.) for v in (.6,.8,1.,1.2,1.4)]
+    jobs += [('compute',1.,v,1.) for v in (.6,.7,.8,.9,1.)]
+    jobs += [('switch',1.,1.,v) for v in (.7,.85,1.,1.15,1.3)]
+    jobs += [('map',1.,cv,sv) for cv in (.7,.85,1.) for sv in (.7,1.,1.3)]
+    for j,(kind,pressure,cs,ss) in enumerate(jobs):
+        candidate=deepcopy(p);cfg=dict(s)
+        candidate['reference_head']*=pressure
+        candidate['reference_speed']*=np.sqrt(pressure)
+        if kind=='pressure':cfg['pump_mode']='constant_dp'
+        means={}
+        for group,scale in [('compute',cs),('switch',ss)]:
+            bores=[]
+            for i,b in enumerate(candidate['branches']):
+                if candidate['kinds'][i]!=group:continue
+                diameter=min(b['diameter_m'],(b.get('orifice_diameter_m') or b['diameter_m'])*scale)
+                b['orifice_diameter_m']=None if diameter>=b['diameter_m'] else diameter
+                bores.append(diameter*1000)
+            means[group]=float(np.mean(bores))
+        x=candidate['reference_head']/1000 if kind=='pressure' else means['compute' if kind=='compute' else 'switch']
+        # Recompute initial hydraulic point in simulate; same workload and
+        # reference property tables, with each candidate's initial equilibrium.
+        for name,controller in [('fixed','fixed'),('active',s['controller'])]:
+            row=dict(sweep=kind,design=name,x=x,compute_mm=means['compute'],switch_mm=means['switch'],pump_mode=cfg['pump_mode'])
+            try:
+                run=simulate(candidate,cfg,controller);summary=run['summary']
+                watts=summary['average_IT_W']
+                if watts<=0:raise ValueError('Positive average IT load required for W/kW')
+                row.update(J=1000*summary['average_pump_W']/watts,
+                           J_aux=1000*summary['average_aux_W']/watts,
+                           average_flow_LPM=summary['average_flow_LPM'],average_head_kPa=float(np.mean(run['head_Pa'][1:]))/1000,peak_solid_C=summary['peak_chip_C'],
+                           peak_outlet_C=summary['peak_outlet_C'],thermal_pass=summary['thermal_pass'],
+                           pressure_residual_Pa=summary['pressure_residual_Pa'],energy_residual_W=summary['energy_residual_W'])
+            except (ValueError,RuntimeError) as exc:row['error']=str(exc)
+            rows.append(row)
+        if progress:progress((j+1)/len(jobs))
+    return rows

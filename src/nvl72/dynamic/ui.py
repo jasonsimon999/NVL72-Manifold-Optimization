@@ -208,15 +208,47 @@ def render(root):
         labels={'peak_chip_C':'Peak tray temperature · °C','peak_outlet_C':'Peak coolant outlet · °C','average_aux_W':'Pump + controls · W','peak_head_kPa':'Peak pump pressure · kPa','rms_flow_error':'Flow mismatch RMS · fraction','max_abs_flow_error':'Worst flow mismatch · fraction','time_above_limit_s':'Time over solid limit · s'}
         st.dataframe(pd.DataFrame([dict(Output=label,**{name:run['summary'][key] for name,run in comparison.items()}) for key,label in labels.items()]),hide_index=True,width='stretch',column_config={name:st.column_config.NumberColumn(format='%.3f') for name in comparison})
         st.caption('Held valves stay at their initial resistance-matching positions, within actuator bounds. Adaptive trial and held valves include active hardware losses and electricity. Selected design is an offline recommendation for this simulated workload; choosing fixed hardware is not an automatic physical bypass or a guarantee for future workloads.')
-    st.subheader('Exactly what heat was applied')
-    st.caption('Both columns use the actual simulation inputs. Electrical demand and liquid heat differ when less than all electrical power enters the coolant. Serviced trays have zero input while disconnected. The solver integrates endpoint values; event resolution is the timestep.')
-    show_figure(plotting.applied_loads(r))
-    st.subheader('Fixed and active orifices over time')
-    st.caption('Left: fixed bores. Right: actual active bores. Both use the same millimeter scale; gray means disconnected. Unrestricted branches show pipe ID. The raw active trial stays visible even when fixed hardware wins.')
-    show_figure(plotting.fixed_active_bores(r))
-    with st.expander('How flow changes across the rack'):
-        st.caption('Service effects below show delivered flow and the change from fixed flow at the same time. Positive change means active receives more coolant. Shared headers couple serviced and unserviced trays.')
-        show_figure(plotting.service_response(r))
+    st.subheader('What happened during the run?')
+    st.caption('Compute = teal · switch = purple. Heat and flow are group totals; temperatures show the hottest connected tray. Active plots show the actual trial, even when the recommendation falls back to fixed.')
+    heat_tab, thermal_tab, hydraulic_tab, bore_tab, sweep_tab = st.tabs(['Applied heat', 'Temperatures', 'Flow & pump power', 'Orifice sizes', 'Design-variable sweeps'])
+    with heat_tab:
+        st.caption('Two lines show the exact compute and switch loads supplied to both simulations. Disconnected trays contribute zero. These are totals for each tray group, not heat per tray.')
+        show_figure(plotting.grouped_loads(r))
+    with thermal_tab:
+        st.caption('The hottest connected tray in each group is shown so averages cannot hide overheating. Red dotted lines are screening limits; solid-node temperature is not a validated GPU junction temperature.')
+        show_figure(plotting.grouped_response(r,'temperature'))
+    with hydraulic_tab:
+        st.caption('Group flow is summed across all trays, including zero flow during service. Compare pressure and flow with power to understand the saving: pump power = pressure × flow / efficiency.')
+        show_figure(plotting.grouped_response(r,'flow'))
+        show_figure(plotting.hydraulic_history(r))
+    with bore_tab:
+        st.caption('Each line is the mean effective bore of connected trays in that group. Individual openings can differ. A jump during service may reflect a change in which trays are connected, not valve motion. Unrestricted branches use pipe ID.')
+        show_figure(plotting.grouped_response(r,'bores'))
+    with sweep_tab:
+        st.caption('Run a separate design study to see cause and effect. Grouped bore sweeps scale every compute or switch baseline bore together; other inputs and the event schedule stay fixed. Active valves can subsequently move, so the bore axis describes starting hardware, not a held active opening.')
+        st.caption('The pressure sweep explicitly uses constant differential pressure for both designs. Flow is a resulting output, not an independently imposed input. Pressure targets may be unattainable at pump-speed limits; achieved mean pressure is included in the CSV. Bore sweeps keep your chosen pump policy. Each candidate starts at its own initial equilibrium; fluid properties remain frozen at the reference values.')
+        if st.button('Run design-variable sweeps',key='dynamic_grouped_sweeps'):
+            progress=st.progress(0.)
+            try:
+                with st.spinner('Running 24 matched designs over the same workload…'):
+                    sweep_rows=studies.grouped_design_study(c,s,progress.progress)
+                st.session_state['dynamic_grouped_sweep_result']=(signature,sweep_rows)
+            except (ValueError,RuntimeError) as exc:st.error(f'Design study failed: {exc}')
+            finally:progress.empty()
+        saved=st.session_state.get('dynamic_grouped_sweep_result')
+        if saved and saved[0]==signature:
+            sweep_rows=saved[1]
+            st.caption('Lower W/kW is better. Circles pass both thermal limits; crosses fail. Lines are sampled trends, not a proven optimum. Failed solves remain missing. Active results include no fallback to fixed.')
+            for figure in plotting.design_sweep_figures(sweep_rows):show_figure(figure)
+            st.caption('Map: change compute and switch baseline bores together. Colors share the same scale; × marks a thermal failure. This is a grouped sensitivity study, not an independent optimization of all 27 openings.')
+            frame=pd.DataFrame(sweep_rows)
+            st.download_button('Download design sweep results · CSV',frame.to_csv(index=False),'dynamic_design_sweeps.csv','text/csv')
+            with st.expander('Sweep values, temperatures & numerical checks'):st.dataframe(frame,hide_index=True,width='stretch')
+        else:st.info('Select Run design-variable sweeps to calculate the sensitivity curves and combined design map.')
+    with st.expander('Individual tray diagnostics — optional'):
+        st.caption('Use this only when a group summary needs further investigation.')
+        tray_detail=st.selectbox('Inspect tray',range(len(r['fixed']['ids'])),key='dynamic_detail_tray',format_func=lambda i:r['fixed']['ids'][i])
+        show_figure(plotting.tray_audit(r,tray_detail))
     timeline,energy,reliability,explore,equations=st.tabs(['Flow & temperature','Costs','Checks','Advanced studies','Equations & help'])
     with timeline:
         show_trial=st.toggle('Show raw adaptive trial (including rejected designs)',value=True)
@@ -224,7 +256,7 @@ def render(root):
         st.caption('Teal traces show '+('the raw adaptive trial.' if show_trial else 'the selected design, which may be fixed.'))
         tray=st.selectbox('Tray to inspect',range(len(r['fixed']['ids'])),key='dynamic_tray',format_func=lambda i:r['fixed']['ids'][i])
         st.caption('Gray dashed = passive fixed hardware · teal solid = active hardware. Electrical power traces overlap because the workload is identical. Valve position is the commanded area position, while effective orifice diameter is the hydraulic diameter used by the solver.')
-        show_figure(plotting.tray_audit(r,tray))
+        st.caption('Use the grouped charts above for the main comparison; detailed traces below are optional.')
         with st.expander('Detailed time traces',expanded=False):
             show_figure(plotting.time_series(view,tray))
         with st.expander('All tray values & heat maps'):

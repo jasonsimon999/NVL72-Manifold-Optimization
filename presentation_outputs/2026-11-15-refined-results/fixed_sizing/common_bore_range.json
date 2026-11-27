@@ -1,0 +1,21 @@
+{
+  "common_switch_bore_interval_mm": [
+    1.418669208074482,
+    2.353678007623682
+  ],
+  "lower": {
+    "q": 97.84373166788848,
+    "J": 1.78267203506624,
+    "pump": 206.00558037225468,
+    "head": 75796.38232292714,
+    "thermal": -5.0936193929373985e-08
+  },
+  "upper": {
+    "q": 103.59888094948263,
+    "J": 1.7826721486109904,
+    "pump": 206.00559349348606,
+    "head": 71585.72851169908,
+    "thermal": 3.711228657721222e-08
+  },
+  "condition": "All nine switch bores changed together; compute bores held at individually optimized values; flow re-minimized."
+}
