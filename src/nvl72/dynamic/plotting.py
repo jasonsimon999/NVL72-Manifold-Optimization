@@ -250,3 +250,21 @@ def design_sweep_figures(rows):
         for r in ds:ax.scatter(r['average_flow_LPM'],r['J'],color=color,marker='o' if r['thermal_pass'] else 'x')
     ax.set(title='Flow and pumping response to pressure settings',xlabel='Resulting average rack flow · L/min',ylabel='Pump power / IT load · W/kW');ax.legend();ax.grid(alpha=.15)
     return fig,flowfig,maps
+
+
+def fixed_design_comparison(result):
+    designs=dict(result['fixed_designs'])
+    designs['Active trial']=result['active_candidate']
+    labels=['Current fixed','2 mm switches','3 mm switches','Active trial']
+    colors=['#667085','#4267b2','#aa7733','#008575']
+    fig,axes=plt.subplots(1,2,figsize=(12,4),constrained_layout=True)
+    for label,color,run in zip(labels,colors,designs.values()):
+        axes[0].plot(run['time_s'],run['pump_W'],label=label,color=color,lw=1.8)
+    _clean_axis(axes[0],'Pump electricity over time','W')
+    pump=np.array([r['summary']['average_pump_W'] for r in designs.values()])
+    extra=np.array([r['summary']['average_aux_W']-r['summary']['average_pump_W'] for r in designs.values()])
+    axes[1].barh(labels,pump,color=colors)
+    axes[1].barh(labels,extra,left=pump,color='#d6b56b',label='Valves + electronics')
+    axes[1].set(title='Average electricity — lower is better',xlabel='W');axes[1].legend(fontsize=9)
+    axes[1].spines[['top','right']].set_visible(False)
+    return fig

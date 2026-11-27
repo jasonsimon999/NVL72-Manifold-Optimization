@@ -135,7 +135,8 @@ def test_new_page_renders_and_reruns():
     app.selectbox[1].select('localized')
     next(b for b in app.button if b.label=='Run fixed vs active comparison').click().run()
     assert not app.exception
-    assert len(app.metric)==2
+    assert {'Selected design: pump reduction','Actual active trial: pump reduction'} <= {m.label for m in app.metric}
+    assert any('3 mm switches' in str(frame.value) for frame in app.dataframe)
     assert app.session_state['dynamic_result'][1]['settings']['scenario']=='localized'
 
 
@@ -293,3 +294,16 @@ def test_reference_freezes_requested_switch_resistance():
             assert b['orifice_diameter_m'] is None
         else:
             assert coefficient(b['orifice_diameter_m'],c['branches']['switch']['diameter_m'],tray['orifice_reference_density_kg_m3'])==pytest.approx(180e6)
+
+
+def test_three_fixed_designs_share_events_and_preserve_bores(config,short):
+    r=run_comparison(config,short)
+    assert len(r['fixed_designs'])==3
+    for name,run in r['fixed_designs'].items():
+        for key in ('time_s','liquid_W','connected','target_mass'):
+            np.testing.assert_array_equal(run[key],r['fixed'][key])
+        assert np.all(np.ptp(run['orifice_diameter_mm'],axis=0)==0)
+        if not name.startswith('Current'):
+            switch=np.array(run['kinds'])=='switch'
+            np.testing.assert_allclose(run['orifice_diameter_mm'][:,switch],float(name.split()[0]))
+        np.testing.assert_allclose(run['liquid_W'][1:],run['removed_W'][1:]+run['storage_W'][1:],atol=1e-5)

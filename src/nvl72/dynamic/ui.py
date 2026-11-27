@@ -192,6 +192,23 @@ def render(root):
                 {'Output':'Optimization score','Meaning':'Weighted, dimensionless comparison used to decide whether active control is accepted.','Prefer':'Lower'},
             ]),hide_index=True,width='stretch')
     raw=r['active_candidate']['summary'];base=r['fixed']['summary']
+    st.subheader('Active versus three fixed designs')
+    st.caption('One actual active trial is compared with current fixed hardware, 2 mm switch bores, and 3 mm switch bores. The latter two have no added compute orifices; QDs and cold-plate losses remain. All use the same workload, pump policy, pressure/speed reference, limits and fluid properties. Each fixed design starts at its own equilibrium. Active starts from the current fixed baseline.')
+    comparison_rows=[]
+    for name,run in {**r['fixed_designs'],'Active trial':r['active_candidate']}.items():
+        summary=run['summary'];is_active=name=='Active trial'
+        comparison_rows.append({'Design':name,'Pump · W':summary['average_pump_W'],
+            'Pump + controls · W':summary['average_aux_W'],
+            'Flow · L/min':summary['average_flow_LPM'],
+            'Peak solid · °C':summary['peak_chip_C'],'Peak outlet · °C':summary['peak_outlet_C'],
+            'Thermal screen':'Pass' if summary['thermal_pass'] else 'FAIL',
+            'Active pump saving · %':None if is_active else 100*(summary['average_pump_W']-raw['average_pump_W'])/summary['average_pump_W'] if summary['average_pump_W']>0 else None,
+            'Active net saving · W':None if is_active else summary['average_aux_W']-raw['average_aux_W']})
+    comparison_frame=pd.DataFrame(comparison_rows)
+    st.dataframe(comparison_frame,hide_index=True,width='stretch',column_config={key:st.column_config.NumberColumn(format='%.2f') for key in comparison_frame.columns if key not in ('Design','Thermal screen')})
+    st.caption('Savings are relative to each fixed row: positive favors active; negative favors fixed. Compare thermal screens before interpreting savings. These results do not apply the automatic fallback filter or separately retune each pump.')
+    show_figure(plotting.fixed_design_comparison(r))
+    st.download_button('Download four-design comparison · CSV',comparison_frame.to_csv(index=False),'fixed_active_design_comparison.csv','text/csv')
     st.subheader('Put the savings in context')
     t=r['fixed']['time_s'];heat=r['fixed']['liquid_W'].sum(axis=1)
     mean_heat=float(np.sum(heat[1:])*s['dt_s']/t[-1])/1000
