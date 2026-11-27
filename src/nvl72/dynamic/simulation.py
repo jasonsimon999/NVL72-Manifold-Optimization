@@ -254,20 +254,25 @@ def run_comparison(config, s=None):
             (f"Active candidate ({trial['controller']}) selected: score improved and protected metrics did not worsen."
              if choose_optimized else 'Diagnostic controller shown without automatic winner selection.'))
     fixed_designs={'Current fixed design':fixed}
-    for diameter_mm in (2.,3.):
+    for variant_index,(compute_mm,switch_mm) in enumerate(s['comparison_bores_mm'],1):
         variant=deepcopy(p)
         for kind,branch in zip(variant['kinds'],variant['branches']):
-            if kind=='switch' and diameter_mm/1000>branch['diameter_m']:
-                raise ValueError(f'{diameter_mm:g} mm switch orifice exceeds branch ID')
+            diameter_mm=switch_mm if kind=='switch' else compute_mm
+            if diameter_mm/1000>branch['diameter_m']:
+                raise ValueError(f'{diameter_mm:g} mm {kind} orifice exceeds branch ID')
             # Replace only the added balancing restriction; preserve QDs,
             # cold plates, hoses and all other physical loss terms.
             branch['restriction_K']=0.
-            branch['orifice_diameter_m']=diameter_mm/1000 if kind=='switch' else None
+            branch['orifice_diameter_m']=diameter_mm/1000 if diameter_mm>0 and diameter_mm/1000<branch['diameter_m'] else None
         run=simulate(variant,s,'fixed')
         for key in ('time_s','electrical_W','liquid_W','connected','target_mass'):
             if not np.array_equal(fixed[key],run[key]):
                 raise RuntimeError('Fixed-design comparison input mismatch: '+key)
-        fixed_designs[f'{diameter_mm:g} mm switches / no compute orifices']=run
+        switch_label=f'{switch_mm:g} mm switches' if switch_mm else 'No switch orifices'
+        compute_label=f'{compute_mm:g} mm compute' if compute_mm else 'no compute orifices'
+        name=f'{switch_label} / {compute_label}'
+        if name in fixed_designs:name+=f' (variant {variant_index})'
+        fixed_designs[name]=run
     return dict(settings=s,fixed_designs=fixed_designs,baseline_config=p['config'],baseline_reference=p['reference'],
                 fixed=fixed,active=active,active_candidate=adaptive_trial,held_active=held,economics=econ,benefit=benefit,
                 optimization=dict(selected_from=selected['selected_from'],fallback_to_fixed=fallback,

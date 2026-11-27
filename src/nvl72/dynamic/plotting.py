@@ -255,7 +255,7 @@ def design_sweep_figures(rows):
 def fixed_design_comparison(result):
     designs=dict(result['fixed_designs'])
     designs['Active trial']=result['active_candidate']
-    labels=['Current fixed','2 mm switches','3 mm switches','Active trial']
+    labels=[name.replace(' / ','\n') for name in designs]
     colors=['#667085','#4267b2','#aa7733','#008575']
     fig,axes=plt.subplots(1,2,figsize=(12,4),constrained_layout=True)
     for label,color,run in zip(labels,colors,designs.values()):

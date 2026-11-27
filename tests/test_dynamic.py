@@ -307,3 +307,13 @@ def test_three_fixed_designs_share_events_and_preserve_bores(config,short):
             switch=np.array(run['kinds'])=='switch'
             np.testing.assert_allclose(run['orifice_diameter_mm'][:,switch],float(name.split()[0]))
         np.testing.assert_allclose(run['liquid_W'][1:],run['removed_W'][1:]+run['storage_W'][1:],atol=1e-5)
+
+
+def test_custom_comparison_bores(config,short):
+    r=run_comparison(config,dict(short,comparison_bores_mm=[[5.,2.5],[0.,0.]]))
+    runs=list(r['fixed_designs'].values())
+    compute=np.array(runs[1]['kinds'])=='compute'
+    np.testing.assert_allclose(runs[1]['orifice_diameter_mm'][:,compute],5.)
+    np.testing.assert_allclose(runs[1]['orifice_diameter_mm'][:,~compute],2.5)
+    np.testing.assert_allclose(runs[2]['orifice_diameter_mm'][:,compute],8.)
+    np.testing.assert_allclose(runs[2]['orifice_diameter_mm'][:,~compute],6.)

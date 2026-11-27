@@ -3,8 +3,9 @@ from copy import deepcopy
 
 DEFAULTS = {
     'service_events': [],
-    'duration_s': 600., 'dt_s': 2., 'seed': 72, 'scenario': 'rack_step',
-    'low_load': .7, 'high_load': 1., 'spike_s': 120., 'duty': .4,
+    'comparison_bores_mm': [[0.,2.],[0.,3.]],
+    'duration_s': 300., 'dt_s': 2., 'seed': 72, 'scenario': 'rack_step',
+    'low_load': .7, 'high_load': 1., 'spike_s': 40., 'duty': .4,
     'correlation': .4, 'ramp_per_s': .2, 'localized_count': 4,
     'compute_power_scale': 1., 'switch_power_scale': 1.,
     'compute_liquid_fraction': 1., 'switch_liquid_fraction': 1.,
@@ -97,6 +98,9 @@ def validate(s):
         if s[k] < 0: raise ValueError(f'{k} cannot be negative')
     if s['low_load'] > s['high_load']: raise ValueError('Low load cannot exceed high load')
 
+    bores=s.get('comparison_bores_mm',[[0.,2.],[0.,3.]])
+    if len(bores)!=2 or any(len(pair)!=2 or any(not math.isfinite(float(v)) or v<0 for v in pair) for pair in bores):
+        raise ValueError('Comparison designs require two [compute, switch] bore pairs in mm; zero means no added orifice')
     for event in s.get('service_events',[]):
         start=event['disconnect_s'];end=event.get('reconnect_s');ramp=event['ramp_s'];tray=event['tray']
         if not all(math.isfinite(float(v)) for v in (start,ramp,tray)) or not 0<=start<s['duration_s'] or ramp<=0 or int(tray)!=tray:

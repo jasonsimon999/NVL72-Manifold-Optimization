@@ -45,7 +45,7 @@ def render(root):
         st.caption('Choose a workload and run. Defaults are ready to use.')
         selection=st.selectbox('Passive reference design',options,key='dynamic_reference',help='Default: the fixed-page two-class design at 120 L/min, with compute Kh=0 and switch Kh=180 million Pa/(kg/s)². Convert to fixed bores once; reuse them for all events. No per-tray reoptimization. Select Current to use an explicitly modified fixed-page design.')
         scenario=st.selectbox('Workload / service event',['rack_step','localized','steady','remove_several','reinstall'],key='dynamic_scenario',format_func=lambda x:{'steady':'Sustained load — no spike','rack_step':'Heat spike — all compute trays to full load','localized':'Heat spike — selected compute group','remove_several':'Service — remove three compute trays','reinstall':'Service — remove and reconnect one tray'}[x],help='Identical heat and service schedules for both designs. Full load means the configured reference power, not a verified worst-case chip specification.')
-        duration=st.number_input('Simulation duration · s',60.,3600.,600.,60.,key='dynamic_duration',help='Longer runs expose actuator travel and recovery behavior.')
+        duration=st.number_input('Simulation duration · s',60.,3600.,300.,60.,key='dynamic_duration',help='Longer runs expose actuator travel and recovery behavior.')
         with st.expander('Control strategy & pump — advanced'):
             controller=st.selectbox('Active control strategy',['optimized','combined','feedforward','reactive'],index=0,key='dynamic_controller',format_func=lambda x:{'optimized':'Network-balanced diameter control','combined':'Power + temperature feedback','feedforward':'Power target + flow tracking','reactive':'Temperature PI'}[x],help='Evaluate every full-open path at target flows, then add the resistance needed to balance all paths. Real actuator response and pump limits remain. Fixed hardware is retained if no qualifying improvement is found.')
             pump=st.selectbox('Pump control — same for both designs',['demand','constant_speed','constant_dp'],key='dynamic_pump',format_func=lambda x:{'demand':'Demand-following variable speed','constant_speed':'Constant speed','constant_dp':'Constant differential pressure'}[x],help='Both designs use the same pump policy. This is a coupled network solve, not an assumed pump-power ratio.')
@@ -78,11 +78,22 @@ def render(root):
     with st.sidebar, st.form('dynamic_configuration'):
         submitted=st.form_submit_button('Run fixed vs active comparison',type='primary',use_container_width=True)
         s=dict(deepcopy(DEFAULTS),scenario=scenario,controller=controller,pump_mode=pump,duration_s=duration,electricity_per_kWh=price,cost_case=cost_case)
+        with st.expander('Fixed-design comparison presets',expanded=False):
+            preset=st.selectbox('Comparison pair',['Standard: 2 / 3 mm switches','Smaller: 1.5 / 2.5 mm switches','Larger: 2.5 / 3.5 mm switches','Custom bores'],key='comparison_preset')
+            pairs={'Standard: 2 / 3 mm switches':[[0.,2.],[0.,3.]],'Smaller: 1.5 / 2.5 mm switches':[[0.,1.5],[0.,2.5]],'Larger: 2.5 / 3.5 mm switches':[[0.,2.5],[0.,3.5]]}
+            st.caption('Current fixed hardware and the same active trial are always included. Presets have no compute orifices. For custom designs, 0 mm means no added plate; existing QD and cold-plate losses stay in place. Custom fields apply only when Custom bores is selected.')
+            custom=[]
+            for index,default in enumerate((2.,3.),1):
+                st.markdown(f'**Custom fixed design {index}**')
+                comp=st.number_input(f'Compute bore {index} · mm (0 = none)',min_value=0.,value=0.,step=.1,key=f'comparison_compute_{index}')
+                switch=st.number_input(f'Switch bore {index} · mm (0 = none)',min_value=0.,value=default,step=.1,key=f'comparison_switch_{index}')
+                custom.append([comp,switch])
+            s['comparison_bores_mm']=pairs.get(preset,custom)
         with st.expander('Heat spike / service timing',expanded=True):
             s['event_s']=st.number_input('Event starts · s',min_value=0.,value=min(100.,duration/3),key='dynamic_event_s')
-            s['spike_s']=st.number_input('Heat spike lasts · s',min_value=1.,value=120.,key='dynamic_spike_s')
+            s['spike_s']=st.number_input('Heat spike lasts · s',min_value=1.,value=40.,key='dynamic_spike_s')
             s['reconnect_s']=st.number_input('Preset tray returns · s',min_value=0.,value=min(200.,duration*2/3),key='dynamic_reconnect_s')
-            st.caption('Default engineering test: 70% → 100% compute load, with a 120 s pulse. This is a higher-utilization sensitivity case, not a measured workload. Switch heat stays at reference. Set low_load / high_load below, or choose Sustained load to remove the pulse.')
+            st.caption('Default engineering test: 70% → 100% compute load, with a 40 s pulse. This is a higher-utilization sensitivity case, not a measured workload. Switch heat stays at reference. Set low_load / high_load below, or choose Sustained load to remove the pulse.')
         with st.expander('Advanced simulation settings'):
             st.caption('All settings are available here. Fractions run from 0 to 1. Use smaller timesteps to check transient accuracy. The motorized actuator default takes 90 s for a full stroke; faster valves must be justified separately.')
             groups={
@@ -193,7 +204,7 @@ def render(root):
             ]),hide_index=True,width='stretch')
     raw=r['active_candidate']['summary'];base=r['fixed']['summary']
     st.subheader('Active versus three fixed designs')
-    st.caption('One actual active trial is compared with current fixed hardware, 2 mm switch bores, and 3 mm switch bores. The latter two have no added compute orifices; QDs and cold-plate losses remain. All use the same workload, pump policy, pressure/speed reference, limits and fluid properties. Each fixed design starts at its own equilibrium. Active starts from the current fixed baseline.')
+    st.caption('One actual active trial is compared with current fixed hardware and your two comparison presets. Bore dimensions are shown in the table; QDs and cold-plate losses remain. All use the same workload, pump policy, pressure/speed reference, limits and fluid properties. Each fixed design starts at its own equilibrium. Active starts from the current fixed baseline.')
     comparison_rows=[]
     for name,run in {**r['fixed_designs'],'Active trial':r['active_candidate']}.items():
         summary=run['summary'];is_active=name=='Active trial'
