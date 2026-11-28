@@ -1,0 +1,267 @@
+{
+  "13": {
+    "title": "A.1 Orifice Resistance",
+    "process": "A.1  Orifice resistance",
+    "inp": "uᵢ(t), Dᵢ, γ, f_min, ρᵢ, C_d",
+    "out": "aᵢ(t), k_{o,i}(t)",
+    "eq": [
+      "a_i(t)=\\frac{\\pi(\\gamma D_i)^2}{4}\\,[f_{\\min}+(1-f_{\\min})u_i(t)]",
+      "k_{o,i}(t)=\\frac{\\left[\\sqrt{1-\\beta_i^4(1-C_d^2)}-C_d\\beta_i^2\\right]^2}{2\\rho_i C_d^2 a_i(t)^2}"
+    ],
+    "purpose": "Converts the actual, rate-limited valve opening into the orifice resistance used by the hydraulic network.",
+    "defs": [
+      [
+        "uᵢ(t), aᵢ(t)",
+        "Actual opening [–] and effective area [m²]; u is bounded between 0 and 1."
+      ],
+      [
+        "Dᵢ, γ, f_min",
+        "Branch ID [m]; maximum bore/ID ratio and minimum area fraction [–]."
+      ],
+      [
+        "βᵢ",
+        "Bore/pipe ratio: βᵢ = √(4aᵢ/π)/Dᵢ [–]."
+      ],
+      [
+        "ρᵢ, C_d",
+        "Frozen branch density [kg/m³]; discharge coefficient [–]."
+      ],
+      [
+        "k_{o,i}",
+        "Permanent orifice-loss coefficient [Pa/(kg/s)²]; Δpₒ = kₒṁ|ṁ|."
+      ],
+      [
+        "i, t",
+        "Tray index and time [s]. Actuator lag, rate limits and body loss are retained; see notes."
+      ]
+    ],
+    "source": "Model: orifices.py; dynamic/hydraulic.py; dynamic/control.py. Device coefficients are modeling assumptions."
+  },
+  "14": {
+    "title": "A.2 Pipe Friction",
+    "process": "A.2  Pipe friction",
+    "inp": "ṁₑ, Dₑ, εₑ, μₑ",
+    "out": "fₑ(ṁₑ)",
+    "eq": [
+      "f_e=(1-\\lambda_e)\\frac{64}{Re_e}+\\lambda_e\\left[-1.8\\log_{10}\\left(\\left(\\frac{\\epsilon_e}{3.7D_e}\\right)^{1.11}+\\frac{6.9}{\\max(Re_e,2300)}\\right)\\right]^{-2}"
+    ],
+    "purpose": "Evaluates pipe friction at each trial flow while keeping the reference fluid properties fixed during the run.",
+    "defs": [
+      [
+        "ṁₑ",
+        "Trial mass flow through hydraulic segment e [kg/s]."
+      ],
+      [
+        "Dₑ, εₑ",
+        "Segment internal diameter and roughness [m]."
+      ],
+      [
+        "Reₑ",
+        "Reynolds number: Reₑ = 4|ṁₑ|/(πμₑDₑ) [–]; numerical floor 10⁻²⁰."
+      ],
+      [
+        "μₑ",
+        "Dynamic viscosity at the frozen reference condition [Pa·s]."
+      ],
+      [
+        "λₑ",
+        "Transition weight: clip((Reₑ − 2300)/1700, 0, 1) [–]."
+      ],
+      [
+        "fₑ, e",
+        "Darcy friction factor [–] and hydraulic segment index."
+      ]
+    ],
+    "source": "Model: components.py::friction_factor. Turbulent correlation: Haaland (1983), doi:10.1115/1.3240948."
+  },
+  "15": {
+    "title": "A.3 Path Loss Laws",
+    "process": "A.3  Path loss laws",
+    "inp": "ṁ, a, ρ, fₑ, geometry G",
+    "out": "Lᵢ(ṁ, a)",
+    "eq": [
+      "L_i(\\dot{\\mathbf{m}},\\mathbf{a})=S_i(\\dot{\\mathbf{m}})+B_i(\\dot m_i,a_i)+R_i^{h}(\\dot{\\mathbf{m}})",
+      "\\Delta p_e=\\left(f_e\\frac{\\ell_e}{D_e}+K_e\\right)\\frac{\\dot m_e|\\dot m_e|}{2\\rho_e A_e^2}"
+    ],
+    "purpose": "Adds supply, tray and return losses along each rack path; parallel branch losses are not added in series.",
+    "defs": [
+      [
+        "Lᵢ; Sᵢ, Rᵢʰ",
+        "Complete rack-path pressure; cumulative supply and return contributions [Pa]."
+      ],
+      [
+        "Bᵢ",
+        "Tray loss [Pa]: tubing, fittings, cold plate, QDs, valve body and orifice."
+      ],
+      [
+        "ṁ, ṁₑ; aᵢ",
+        "Branch-flow vector and segment flow [kg/s]; actual orifice area [m²]."
+      ],
+      [
+        "fₑ, ℓₑ, Dₑ",
+        "Darcy factor [–], segment length [m] and internal diameter [m]."
+      ],
+      [
+        "Kₑ, Aₑ, ρₑ",
+        "Minor-loss coefficient [–], pipe area [m²] and frozen density [kg/m³]."
+      ],
+      [
+        "Δpₑ; i, e",
+        "Segment friction + minor loss [Pa]; tray and segment indices. Signed gravity is included in Sᵢ and Rᵢʰ."
+      ]
+    ],
+    "source": "Model: hydraulics.py::network_evaluator; components.py. Common external losses enter the pump boundary in A.4."
+  },
+  "16": {
+    "title": "A.4 Network Solution",
+    "process": "A.4  Network + pump control",
+    "inp": "a(t), n(t), Lᵢ, connection χᵢ",
+    "out": "ṁᵢ(t), qᵣ(t), Δpₚ(t)",
+    "eq": [
+      "q_r=\\frac{\\sum_i\\dot m_i}{\\rho_s},\\qquad p_0n^2-b(N_rq_r)^2=\\Delta p_{\\rm ext}+L_i\\quad(i\\ \\mathrm{connected})",
+      "n^{+}=n+(n^c-n)\\left(1-e^{-\\Delta t/\\tau_p}\\right)"
+    ],
+    "purpose": "Solves the pump–network operating point at each timestep, then updates the pump speed for the next step.",
+    "defs": [
+      [
+        "qᵣ, ṁᵢ, ρₛ",
+        "Solved rack flow [m³/s], branch mass flow [kg/s] and frozen supply density [kg/m³]."
+      ],
+      [
+        "n, nᶜ, n⁺",
+        "Actual, commanded and next-step normalized pump speeds [–]. Commands are bounded."
+      ],
+      [
+        "p₀, b, Nᵣ",
+        "Shutoff pressure [Pa], quadratic pump-curve coefficient [Pa/(m³/s)²], and racks served."
+      ],
+      [
+        "Δpₚ, Δp_ext, Lᵢ",
+        "Pump pressure, common external loss and complete rack-path loss [Pa]."
+      ],
+      [
+        "Δt, τₚ",
+        "Simulation timestep and pump response time [s]. The same pump mode is used in both designs."
+      ],
+      [
+        "a, χᵢ, i",
+        "Actual orifice areas [m²], connection fraction [–], tray index. Disconnected branches have zero flow."
+      ]
+    ],
+    "source": "Model: dynamic/hydraulic.py::operating_point; dynamic/pump.py::update; cdu.py::pump_head."
+  },
+  "17": {
+    "title": "A.5 Tray Temperatures",
+    "process": "A.5  Transient temperatures",
+    "inp": "ṁᵢʲ, Qᵢʲ, previous temperatures, Θ",
+    "out": "T_{s,i}ʲ, T_{f,i}ʲ",
+    "eq": [
+      "C_{s,i}\\frac{T_{s,i}^{j}-T_{s,i}^{j-1}}{\\Delta t}=Q_i^j-\\frac{T_{s,i}^j-T_{f,i}^j}{R_i}",
+      "C_f\\frac{T_{f,i}^{j}-T_{f,i}^{j-1}}{\\Delta t}=\\frac{T_{s,i}^j-T_{f,i}^j}{R_i}-\\dot m_i^jc_p(T_{f,i}^j-T_{\\rm in})"
+    ],
+    "purpose": "Updates the solid and coolant temperatures by balancing generated heat, stored heat and heat carried away.",
+    "defs": [
+      [
+        "T_{s,i}, T_{f,i}",
+        "Equivalent tray-solid and mixed coolant-outlet temperatures [°C]; not resolved chip junctions."
+      ],
+      [
+        "C_{s,i}, C_f",
+        "Solid and coolant thermal capacitances [J/K]."
+      ],
+      [
+        "Qᵢ, Rᵢ",
+        "Heat entering the modeled tray [W]; solid-to-coolant resistance [K/W]."
+      ],
+      [
+        "ṁᵢ, cₚ",
+        "Actual branch mass flow [kg/s]; coolant heat capacity fixed at inlet [J/(kg·K)]."
+      ],
+      [
+        "T_in, Θ",
+        "Maintained inlet temperature [°C]; thermal input bundle, including shared initial temperatures."
+      ],
+      [
+        "i, j, Δt",
+        "Tray, timestep and step size [s]. Implicit Euler; screen connected Tₛ ≤ 80°C and T_f ≤ 65°C."
+      ]
+    ],
+    "source": "Model: dynamic/thermal.py::advance. Initial temperatures use fixed-baseline equilibrium; limits are entered assumptions."
+  },
+  "18": {
+    "title": "A.6 Pump Electricity",
+    "process": "A.6  Pump and auxiliary energy",
+    "inp": "Δpₚ, qᵣ, η, valve power Pᵥ",
+    "out": "Pₚ(t), Eₚ, E_aux",
+    "eq": [
+      "P_p=\\frac{\\max(0,\\Delta p_p)q_r}{\\eta},\\qquad P_{\\rm aux}=P_p+P_v",
+      "E_z=\\frac{\\Delta t}{3.6\\times10^6}\\sum_{j=1}^{N}P_z^j,\\qquad z\\in\\{p,\\mathrm{aux}\\}"
+    ],
+    "purpose": "Calculates pump electricity and total auxiliary energy over the same transient workload for both designs.",
+    "defs": [
+      [
+        "Pₚ, P_aux",
+        "Electrical pump power and pump-plus-controls power [W]."
+      ],
+      [
+        "Δpₚ, qᵣ, η",
+        "Actual pump pressure [Pa], rack flow [m³/s] and constant pump/motor efficiency [–]."
+      ],
+      [
+        "Pᵥ",
+        "Valve movement/holding plus electronics power [W]; zero for the fixed design."
+      ],
+      [
+        "E_z; z",
+        "Energy [kWh]; z selects pump-only (p) or total auxiliary (aux)."
+      ],
+      [
+        "Δt, j, N",
+        "Step size [s], sample index and final timestep; right-endpoint sum excludes j = 0."
+      ],
+      [
+        "Sₚ, ΔP_net",
+        "Reported goals: Sₚ = 100(1 − Eₚ,active/Eₚ,fixed) [%]; ΔP_net = P̄_aux,fixed − P̄_aux,active [W]."
+      ]
+    ],
+    "source": "Model: dynamic/simulation.py::simulate / summarize. Auxiliary power includes actuator and controller overhead."
+  },
+  "19": {
+    "title": "A.7 Sizing & Design Choice",
+    "process": "A.7  Dynamic sizing / selection",
+    "inp": "Thermal demand, temperatures, run metrics",
+    "out": "aᶜ(t), selected x_sel, J(x_sel)",
+    "eq": [
+      "H^*=\\max_i L_i^{\\rm open}(\\dot{\\mathbf{m}}^{*}),\\qquad k_{o,i}^{*}=k_{o,i}^{\\rm open}+\\frac{H^*-L_i^{\\rm open}}{(\\dot m_i^{*})^2}",
+      "\\mathrm{Select\\ trial\\ only\\ if}\\quad F(x_{\\rm trial})\\ \\mathrm{and}\\ J(x_{\\rm trial})<J(x_{\\rm fixed})-\\epsilon"
+    ],
+    "purpose": "Sizes branch openings to balance target flows, then retains the fixed design unless an active candidate passes.",
+    "defs": [
+      [
+        "ṁᵢ*, Lᵢᵒᵖᵉⁿ",
+        "Temperature-trimmed target flow [kg/s]; rack-path loss at these flows with valves fully open [Pa]."
+      ],
+      [
+        "H*, kₒᵒᵖᵉⁿ, kₒ*",
+        "Balancing head [Pa]; fully-open and commanded orifice coefficients [Pa/(kg/s)²]."
+      ],
+      [
+        "aᶜ(t), i",
+        "Commanded areas from the inverse loss law [m²]; live, controlled tray index."
+      ],
+      [
+        "x_trial, x_fixed",
+        "Evaluated dynamic/held-active candidate and frozen fixed-orifice baseline."
+      ],
+      [
+        "F(x), ε",
+        "Thermal, closure and no-regression checks; score improvement tolerance ε = 10⁻⁶ [–]."
+      ],
+      [
+        "J(x), x_sel",
+        "Weighted engineering score [–] and selected candidate. Lower J is preferred; full score and checks are in notes."
+      ]
+    ],
+    "source": "Model: dynamic/hydraulic.py::network_positions; simulation.py::objective_score / run_comparison. Not a global optimum."
+  }
+}

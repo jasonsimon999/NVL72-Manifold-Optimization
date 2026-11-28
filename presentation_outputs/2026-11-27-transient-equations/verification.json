@@ -1,0 +1,36 @@
+{
+  "presentation_url": "https://docs.google.com/presentation/d/1iBWYKCFC-wXORtIqI458NXY087gLoB4Yt-4IsuRsoRg",
+  "revision": "D2mwEmSNuHZstw",
+  "changed_slides": [
+    9,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "slide_count": 26,
+  "tests": "42 passed, 2 UI tests deselected",
+  "independent_equation_checks": "Passed actuator, pressure-loss/inverse, friction, discrete thermal balances and score",
+  "visual_review": "All eight edited slides inspected; native mathematical formatting and diagram spacing verified",
+  "source_sha256": {
+    "src/nvl72/dynamic/simulation.py": "70e27d954aabb8107bb66dd32c196bc48840fd908cad0fdb9b2e8c32cfbcd3ec",
+    "src/nvl72/dynamic/thermal.py": "2aabb828071c1d5d25c1183d806e0c0d06d4a896c5dc57abd7364a62c1fb05af",
+    "src/nvl72/dynamic/pump.py": "b016d965fa37c6e08fc6e89e9fa558d8e27caef386db93ded839ec3c2b6e7c3c",
+    "src/nvl72/dynamic/baseline.py": "fd3cc62ad1ae0e9322af1045f68c45834922f2761e04a6b44e6d2f12b8fa4dd4",
+    "src/nvl72/dynamic/ui.py": "b9b63a738da1a6aad88e7d4627eabacd7276965243e60c0d75c3cc869056a50f",
+    "src/nvl72/dynamic/workloads.py": "17eec1f3e990a9c04b24cf5609bb2f82535551f202a215bb01bad7fd075070ce",
+    "src/nvl72/dynamic/plotting.py": "4f102f092a0011db200e45b31026f52760d305e5fd7406a11208e090057bc330",
+    "src/nvl72/dynamic/control.py": "66c3a8842a8c2a8dee4ecd30848c52dec4ed092b833630676ffb050f716ca3bd",
+    "src/nvl72/dynamic/__init__.py": "d8e7074c88c9207bd02603eb571558dddc0eb22a61820e0785bcbff2c6b1d3d1",
+    "src/nvl72/dynamic/export.py": "4761f7e5c9b62afb10d7461984bf97939a92e9674d39c1f47a510dc7706071c6",
+    "src/nvl72/dynamic/sources.py": "2dcc90950fd3b217f748b5f54bc4fe195bff163487fcd6359230499b53254420",
+    "src/nvl72/dynamic/settings.py": "9113b26eabdee75f0a8690b4acaa62eb422b9e962f9f07efb47180a42caeaff1",
+    "src/nvl72/dynamic/economics.py": "562698217bbe3aa9131393905d71eb4ed9e95721028a0ac07137a0d9c3a29fc6",
+    "src/nvl72/dynamic/hydraulic.py": "056dd4aca8fa3a8b8e2fbab6df4581c4921ecad08b8689b2bc490282b2ca953f",
+    "src/nvl72/dynamic/studies.py": "9d9d8fb04647a7a1bd896f0315a99f3e59e22cce72a222109287e7f2c9bdb845"
+  },
+  "scope": "Only slide 9 and slides 13\u201319 changed; simulation source unchanged."
+}

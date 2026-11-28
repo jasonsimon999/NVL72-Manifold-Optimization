@@ -1,0 +1,253 @@
+{
+  "13": {
+    "inp": "Actual opening u\u1d62(t)",
+    "out": "Area a\u1d62 \u2192 resistance k\u2092,\u1d62",
+    "eq": [
+      "a_i=a_{\\min,i}+(a_{\\max,i}-a_{\\min,i})u_i",
+      "\\Delta p_{o,i}=k_{o,i}(a_i)\\,\\dot m_i|\\dot m_i|"
+    ],
+    "purpose": "Opening the valve increases its area and reduces the extra pressure loss for a given flow.",
+    "defs": [
+      [
+        "u\u1d62, a\u1d62",
+        "Actual valve opening [0\u20131] and effective orifice area [m\u00b2]."
+      ],
+      [
+        "a_min,i, a_max,i",
+        "Minimum and maximum allowed areas [m\u00b2]; fixed by the valve geometry."
+      ],
+      [
+        "k\u2092,\u1d62(a\u1d62)",
+        "Orifice resistance [Pa/(kg/s)\u00b2]; calculated from area, density and discharge coefficient."
+      ],
+      [
+        "\u0394p\u2092,\u1d62",
+        "Permanent pressure loss through the orifice [Pa]."
+      ],
+      [
+        "m\u0307\u1d62",
+        "Actual mass flow through tray i [kg/s]."
+      ],
+      [
+        "i, t",
+        "Tray index and time [s]. Actual opening follows the command with lag and travel limits."
+      ]
+    ],
+    "talk": "A.1 converts the actual valve opening into an effective area and hydraulic resistance. A larger opening reduces added restriction at the same flow. The model uses the finite-bore permanent-loss correlation, not an assumed constant resistance or just an ideal jet equation. Minimum and maximum areas are fixed; the actual opening follows commanded opening through deadband, response lag, rate limits and saturation. The valve body loss remains separate. a_max = pi*(gamma*D)^2/4 and a_min=f_min*a_max."
+  },
+  "14": {
+    "inp": "Flow, diameter, viscosity, roughness",
+    "out": "Darcy friction factor f\u2091",
+    "eq": [
+      "Re_e=\\frac{4|\\dot m_e|}{\\pi\\mu_eD_e}",
+      "f_e=(1-w_e)\\frac{64}{Re_e}+w_e f_{H,e}"
+    ],
+    "purpose": "Uses the flow regime to calculate pipe friction: laminar at low flow and turbulent at high flow.",
+    "defs": [
+      [
+        "Re\u2091, f\u2091",
+        "Reynolds number and Darcy friction factor [\u2013]."
+      ],
+      [
+        "m\u0307\u2091, D\u2091",
+        "Segment mass flow [kg/s] and internal diameter [m]."
+      ],
+      [
+        "\u03bc\u2091",
+        "Dynamic viscosity [Pa\u00b7s], held at the reference condition for each run."
+      ],
+      [
+        "w\u2091",
+        "Blend weight [\u2013]: 0 below Re = 2300; 1 above 4000; linear in between."
+      ],
+      [
+        "f_H,e",
+        "Haaland turbulent friction factor [\u2013], using Reynolds number and relative roughness."
+      ],
+      [
+        "e; roughness",
+        "Hydraulic segment index; wall roughness / diameter enters the Haaland correlation."
+      ]
+    ],
+    "talk": "A.2 converts trial segment flow to Reynolds number, then calculates Darcy friction. Below 2300 the laminar law is 64/Re; above 4000 the model uses Haaland; the interval is linearly blended. f_H is shorthand for the exact Haaland expression already recorded below. The Haaland calculation uses max(Re,2300); Re also has a tiny numerical floor. Friction is recomputed as the hydraulic solver changes its trial flows."
+  },
+  "15": {
+    "inp": "Flow, valve areas, geometry",
+    "out": "Complete path loss L\u1d62",
+    "eq": [
+      "L_i=\\Delta p_{s,i}+\\Delta p_{b,i}+\\Delta p_{r,i}"
+    ],
+    "purpose": "Adds the supply, tray and return pressure contributions along each complete rack flow path.",
+    "defs": [
+      [
+        "L\u1d62",
+        "Complete rack-path pressure requirement [Pa]. Common external losses are added in A.4."
+      ],
+      [
+        "\u0394p_s,i",
+        "Supply-header contribution to tray i [Pa], including its shared upstream segments."
+      ],
+      [
+        "\u0394p_b,i",
+        "Tray-branch contribution [Pa]: hoses, fittings, cold plate, QDs, valve body and orifice."
+      ],
+      [
+        "\u0394p_r,i",
+        "Return-header contribution from tray i [Pa], including its shared downstream segments."
+      ],
+      [
+        "i",
+        "Tray / branch index. Parallel tray branches are solved together, not added in series."
+      ],
+      [
+        "Pressure terms",
+        "Include friction, local losses and signed gravity as implemented; fluid properties are frozen."
+      ]
+    ],
+    "talk": "A.3 adds losses in series along one complete path: supply header, tray branch and return header. Header flow equals the sum of its connected downstream or upstream branch flows. Parallel trays share a pressure boundary, so their pressure losses are not added in series. The solver retains hoses, fittings, cold plates, QDs, orifice and body losses plus signed gravity. This equation is a compact grouping of the existing network evaluator, not a replacement component model."
+  },
+  "16": {
+    "inp": "Actual valve areas + pump speed",
+    "out": "Actual tray flows + pump pressure",
+    "eq": [
+      "\\Delta p_{\\rm pump}(n,N_rq_r)=\\Delta p_{\\rm ext}+L_i",
+      "q_r=\\frac{\\sum_i\\dot m_i}{\\rho_s}"
+    ],
+    "purpose": "Finds flows that make the pump pressure equal the required pressure along every connected path.",
+    "defs": [
+      [
+        "\u0394p_pump",
+        "Pump pressure rise [Pa], evaluated from the configured pump curve at current speed and flow."
+      ],
+      [
+        "n; N\u1d63",
+        "Normalized pump speed [\u2013]; number of racks served by the pump."
+      ],
+      [
+        "q\u1d63; N\u1d63q\u1d63",
+        "Solved flow through one rack and total pump flow [m\u00b3/s]."
+      ],
+      [
+        "\u0394p_ext, L\u1d62",
+        "Common external pressure loss and the A.3 rack-path requirement [Pa]."
+      ],
+      [
+        "m\u0307\u1d62, \u03c1\u209b",
+        "Solved branch mass flow [kg/s] and frozen supply-fluid density [kg/m\u00b3]."
+      ],
+      [
+        "i; next step",
+        "Connected tray index. The pump controller updates the next speed with finite response lag."
+      ]
+    ],
+    "talk": "A.4 solves all connected branch flows simultaneously. At the operating point, available pump pressure equals the common external loss plus each complete rack path loss. The pump curve is p0*n\u00b2 - b*(Nr*qr)\u00b2. The hydraulics are quasi-steady at each timestep: fluid inertia is not simulated. After solving flow, the configured pump controller updates speed for the next timestep. In demand mode it follows the most undersupplied branch, and applies speed limits and response lag. The same pump mode and settings are used for fixed and active cases. The orifices redistribute flow; pump savings only arise if the coupled operating point changes favorably."
+  },
+  "17": {
+    "inp": "Heat load, actual flow, old temperatures",
+    "out": "New solid + coolant temperatures",
+    "eq": [
+      "C_{s,i}\\frac{\\Delta T_{s,i}}{\\Delta t}=Q_i-Q_{sf,i}",
+      "C_f\\frac{\\Delta T_{f,i}}{\\Delta t}=Q_{sf,i}-Q_{out,i}"
+    ],
+    "purpose": "Heat in minus heat out changes stored energy, so temperatures respond gradually to a changing load.",
+    "defs": [
+      [
+        "T_s,i, T_f,i",
+        "Equivalent tray-solid and mixed coolant temperatures [\u00b0C]; \u0394T is new minus previous value."
+      ],
+      [
+        "C_s,i, C_f",
+        "Solid and coolant thermal capacitances [J/K]; \u0394t is the simulation step [s]."
+      ],
+      [
+        "Q\u1d62",
+        "Heat entering the modeled liquid-cooled tray [W], after the configured liquid fraction."
+      ],
+      [
+        "Q_sf,i",
+        "Solid-to-fluid heat [W]: (T_s,i \u2212 T_f,i)/R\u1d62; R\u1d62 is thermal resistance [K/W]."
+      ],
+      [
+        "Q_out,i",
+        "Heat carried away [W]: m\u0307\u1d62c\u209a(T_f,i \u2212 T_in); m\u0307\u1d62 [kg/s], c\u209a [J/(kg\u00b7K)]."
+      ],
+      [
+        "T_in; i",
+        "Maintained inlet temperature [\u00b0C]; tray index. Heat-transfer terms use new-step temperatures."
+      ]
+    ],
+    "talk": "A.5 is the transient thermal part. The solid stores load heat that has not yet crossed the thermal resistance; the coolant stores heat that has not yet been carried away by flow. Q_sf=(Ts-Tf)/R and Q_out=m*cp*(Tf-Tin). Both equations are solved together using backward Euler: all heat-transfer terms use new-step temperatures and delta T is new minus old. This is an exact shorthand for the implemented two-node update. Ts is an equivalent solid temperature, not a spatially resolved GPU junction temperature. Inlet temperature is externally maintained and cp is constant within a run. Both designs start from the same fixed-baseline equilibrium."
+  },
+  "18": {
+    "inp": "Solved pressure + flow; valve power",
+    "out": "Pump power + total auxiliary energy",
+    "eq": [
+      "P_p=\\frac{\\max(0,\\Delta p_{\\rm pump})q_r}{\\eta}",
+      "E_{\\rm aux}=\\frac{\\Delta t}{3.6\\times10^6}\\sum_{j=1}^{N}(P_p^j+P_v^j)"
+    ],
+    "purpose": "Tracks pump electricity and includes valve/control overhead when judging net energy savings.",
+    "defs": [
+      [
+        "P\u209a, P\u1d65",
+        "Rack-share pump electrical power and valve-plus-controls power [W]."
+      ],
+      [
+        "\u0394p_pump, q\u1d63",
+        "Actual pump pressure [Pa] and solved per-rack volumetric flow [m\u00b3/s]."
+      ],
+      [
+        "\u03b7",
+        "Constant pump/motor efficiency [\u2013]. The max term prevents negative pump power."
+      ],
+      [
+        "E_aux",
+        "Total auxiliary energy [kWh]. Pump-only energy uses the same sum with P\u1d65 omitted."
+      ],
+      [
+        "\u0394t; j, N",
+        "Timestep [s]; sample index and final step. Right-endpoint sum excludes the initial sample."
+      ],
+      [
+        "Savings",
+        "Pump-only and net auxiliary savings compare fixed vs active runs over the identical workload."
+      ]
+    ],
+    "talk": "A.6 calculates pump electrical power as hydraulic power divided by efficiency. Per-rack flow makes this the rack share of pumping power when the pump serves several racks. Valve power includes moving or holding actuators plus controller electronics; fixed passive orifices have no valve power. Energy sums samples 1 through N using the right endpoint, consistent with the thermal timestep. Pump savings are 100*(1-Epump,active/Epump,fixed) when the baseline is positive. Net savings subtract active auxiliary energy from fixed auxiliary energy, or compare average auxiliary power over the same horizon. Report both: gross pump reduction alone can hide actuator overhead."
+  },
+  "19": {
+    "inp": "Target flows + fully-open path losses",
+    "out": "Valve commands \u2192 candidate selection",
+    "eq": [
+      "H^*=\\max\\!\\left(0,\\max_{i\\ \\mathrm{live}}L_i^{\\rm open}\\right)",
+      "\\Delta p_{{\\rm add},i}=\\max(0,H^*-L_i^{\\rm open})"
+    ],
+    "purpose": "Adds restriction only where needed to balance target flows; select an active design only if it passes and improves.",
+    "defs": [
+      [
+        "L\u1d62\u1d52\u1d56\u1d49\u207f",
+        "Path loss [Pa] at target flows with controlled valves fully open; other branches retain their settings."
+      ],
+      [
+        "H*",
+        "Balancing rack head [Pa]: set by the highest-loss live path at the target flows."
+      ],
+      [
+        "\u0394p_add,i",
+        "Extra restriction [Pa] needed on a live, controlled branch to match the balancing head."
+      ],
+      [
+        "Target flow",
+        "From current heat load and thermal limits, with a minimum-flow floor and measured-temperature trim."
+      ],
+      [
+        "Valve command",
+        "Convert added loss to resistance, then to area / opening; actual motion has lag and travel limits."
+      ],
+      [
+        "Selection",
+        "After the run: check thermal/numerical limits, no worse protected metrics, then lower score J [\u2013]."
+      ]
+    ],
+    "talk": "A.7 has two roles. During the run, the controller derives target flows from heat load and available coolant temperature rise, with a minimum-flow floor. The optimized controller adds a nonnegative temperature-feedback trim. It evaluates the complete network at those target flows with controlled valves fully open. The highest-loss live path sets H*. Easier controlled paths receive additional resistance: ko,target=ko,open+dp_add/(m_target\u00b2). The inverse orifice law converts that resistance to commanded bore and opening, bounded by physical limits. Actual lagged valves and the actual pump may not achieve these targets exactly. After the run, compare dynamic active and held-active candidates with the fixed baseline. For optimized mode without injected failures, select active only if thermal and numerical checks pass, six protected metrics do not worsen, and J improves by more than 1e-6. Otherwise retain the fixed baseline; the fallback is not itself proof of thermal feasibility. This is network balancing plus candidate screening, not a globally optimal transient control trajectory."
+  }
+}

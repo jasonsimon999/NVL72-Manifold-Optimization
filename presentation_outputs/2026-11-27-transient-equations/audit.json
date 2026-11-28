@@ -1,0 +1,293 @@
+{
+  "slides": [
+    9,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "source_revision": "Me3p4PP-e8XovA",
+  "plan": {
+    "13": {
+      "role": "A.1 Active Orifice & Actuator",
+      "exemplar": "hd789d79ddaba76a_1_499",
+      "method": "reuse native title, process, labels and content shapes; replace obsolete equation images with editable equations; retire surplus objects"
+    },
+    "14": {
+      "role": "A.2 Friction & Complete Path Loss",
+      "exemplar": "hd789d79ddaba76a_1_532",
+      "method": "reuse native title, process, labels and content shapes; replace obsolete equation images with editable equations; retire surplus objects"
+    },
+    "15": {
+      "role": "A.3 Thermal Demand & Bore Sizing",
+      "exemplar": "hd789d79ddaba76a_1_617",
+      "method": "reuse native title, process, labels and content shapes; replace obsolete equation images with editable equations; retire surplus objects"
+    },
+    "16": {
+      "role": "A.4 Pump–Network Operating Point",
+      "exemplar": "hd789d79ddaba76a_1_654",
+      "method": "reuse native title, process, labels and content shapes; replace obsolete equation images with editable equations; retire surplus objects"
+    },
+    "17": {
+      "role": "A.5 Transient Tray Temperatures",
+      "exemplar": "hd789d79ddaba76a_1_687",
+      "method": "reuse native title, process, labels and content shapes; replace obsolete equation images with editable equations; retire surplus objects"
+    },
+    "18": {
+      "role": "A.6 Pump & Auxiliary Energy",
+      "exemplar": "hd789d79ddaba76a_1_716",
+      "method": "reuse native title, process, labels and content shapes; replace obsolete equation images with editable equations; retire surplus objects"
+    },
+    "19": {
+      "role": "A.7 Candidate Score & Selection",
+      "exemplar": "hd789d79ddaba76a_1_741",
+      "method": "reuse native title, process, labels and content shapes; replace obsolete equation images with editable equations; retire surplus objects"
+    }
+  },
+  "equations": {
+    "13": {
+      "title": "A.1 Active Orifice & Actuator",
+      "process": "A.1  Opening → resistance",
+      "inp": "Command uᶜ; previous opening u⁻\nValve geometry, lag and limits",
+      "out": "Actual u, bore d, area a\nOrifice coefficient kₒ",
+      "eq": [
+        [
+          "e = uᶜ − u⁻;   δ = e(1 − exp(−Δt/τᵥ)) if |e| > δᵥ; else δ = 0",
+          15
+        ],
+        [
+          "u = clip(u⁻ + clip(δ, −Δt/tₛ, Δt/tₛ), 0, 1)",
+          17
+        ],
+        [
+          "d = Dγ√[fₘᵢₙ + (1 − fₘᵢₙ)u];   a = πd²/4;   β = d/D",
+          17
+        ],
+        [
+          "kₒ = [√(1 − β⁴(1 − C_d²)) − C_dβ²]² / (2ρC_d²a²)",
+          17
+        ]
+      ],
+      "left": [
+        "Controlled variable",
+        "u ∈ [0,1] is actual opening; uᶜ is held between control updates. Area a [m²] and bore d [m] follow u."
+      ],
+      "right": [
+        "Fixed hardware assumptions",
+        "γ = 0.95; fₘᵢₙ = 0.015; C_d = 0.62.\nτᵥ = 15 s; stroke tₛ = 90 s; deadband δᵥ = 0.005."
+      ],
+      "call": "Δpₒ = kₒ ṁ|ṁ|. Add body loss Kᵦ ṁ|ṁ|/(2ρA²), Kᵦ = 2; A = πD²/4.",
+      "source": "Implementation: dynamic/control.py::actuate; dynamic/hydraulic.py::valve_branches; orifices.py.",
+      "notes": "A.1 matches the implemented active valve law, not an ideal instantaneous restriction. Superscript minus denotes previous actual opening. u-c is the sampled and held command. The normalized opening is slew-limited and has a first-order response with deadband; clipping is applied in the same order as control.actuate. On the initial j=0 sample, actuation is skipped. Initial openings are obtained by matching the frozen passive restriction as closely as the active hardware permits, subtracting body loss before inversion. Valve body K is dimensionless and based on branch area A; k_o has units Pa/(kg/s)^2 and uses orifice area a. Active hardware replaces the passive balancing plate on controlled branches, while other branch losses remain. Fixed branches keep their frozen bores. Service reconnection introduces an additional series QD restriction; exactly disconnected branches are excluded. A configured zero minimum area and zero opening can also hydraulically close a powered branch. Fault overrides are applied after normal actuator response. Coefficient and pressure recovery are screening approximations requiring calibration, not an ISO-qualified small-bore device. All shown numbers are settings.py defaults, not NVIDIA hardware specifications."
+    },
+    "14": {
+      "title": "A.2 Friction & Complete Path Loss",
+      "process": "A.2  Evaluate path losses",
+      "inp": "Trial branch flows; actual bores\nGeometry + frozen fluid properties",
+      "out": "Complete rack-path losses Lᵢ\nSupply / return pressures",
+      "eq": [
+        [
+          "Re = max(4|ṁ|/(πμD), 10⁻²⁰);   λ = clip((Re − 2300)/1700, 0, 1)",
+          14
+        ],
+        [
+          "f = (1 − λ)64/Re + λ{−1.8 log₁₀[(ε/(3.7D))¹·¹¹ + 6.9/max(Re,2300)]}⁻²",
+          14
+        ],
+        [
+          "Δpₑ = (fₑLₑ/Dₑ + Kₑ) ṁₑ|ṁₑ|/(2ρₑAₑ²)",
+          18
+        ],
+        [
+          "Lᵢ = Sᵢ(ṁ) + Bᵢ(ṁᵢ, uᵢ) + Rᵢʰ(ṁ);   ṁₕ,ⱼ = Σᵢ≥ⱼ ṁᵢ",
+          17
+        ]
+      ],
+      "left": [
+        "Complete path [Pa]",
+        "Sᵢ and Rᵢʰ sum supply/return segment losses and signed gravity. Header flows sum downstream branches."
+      ],
+      "right": [
+        "Branch loss Bᵢ [Pa]",
+        "Includes tubing, fittings, cold plate, QDs, passive/active restriction and valve body. Use entered component curves when present."
+      ],
+      "call": "ρ and μ are frozen at reference supply/branch/return conditions; friction still changes with flow.",
+      "source": "Implementation: components.py::friction_factor / pipe_loss; hydraulics.py::network_evaluator.",
+      "notes": "This combines the original A.2 friction and A.3 passive path laws to make room for the actual network-balanced controller on A.3. Darcy f uses a laminar/Haaland blend with clamped Reynolds number, exactly as components.py. For branch tubing, friction is multiplied by the configured tube_multiplier. The network evaluator adds fitting/valve/orifice dimensionless losses, dimensional coldplate and QD coefficients times signed mass-flow squared, and the permanent plate coefficient from A.1. Measured/polynomial component curves override reduced coldplate or QD laws when configured. Supply gravity is +rho_supply*g*dz and return gravity is -rho_return*g*dz; unequal frozen densities can leave a buoyancy term. R_i^h denotes RETURN hydraulic loss, not thermal resistance R_i on A.5. L_i is rack-only supply-tray-return loss; common external circuit loss is added once at the pump boundary on A.4. Parallel branch losses are not summed in series. Flow continuity is eliminated by cumulative header mass flows. Dynamic prepare computes reference fluid properties once; the transient run does NOT update them with instantaneous temperatures. No fluid inertia/water hammer is modeled."
+    },
+    "15": {
+      "title": "A.3 Thermal Demand & Bore Sizing",
+      "process": "A.3  Sampled network sizing",
+      "inp": "Qᵢ(t), connection χᵢ(t), measured Tₛ\nReference flow + thermal settings",
+      "out": "Shared demand ṁᵈ; command uᶜ\nHeld until next control sample",
+      "eq": [
+        [
+          "θᵢ = min(ΔTₜ, T_f,lim − Tᵢₙ, Tₛₑₜ − Tᵢₙ − RᵢQᵢ)",
+          17
+        ],
+        [
+          "ṁᵈᵢ = max[Qᵢ/(cₚθᵢ), f_flow ṁᵢ,ref];   ṁ*ᵢ = ṁᵈᵢ[1 + clip(kₚ(T̂ₛ,ᵢ − Tₛₑₜ),0,1)]",
+          14
+        ],
+        [
+          "H* = maxᵢ Lᵢᵒᵖᵉⁿ(ṁ*);   k*ₒ,ᵢ = kᵒᵖᵉⁿₒ,ᵢ + (H* − Lᵢᵒᵖᵉⁿ)/(ṁ*ᵢ)²",
+          16
+        ],
+        [
+          "zᵢ = (πDᵢ²/4)√(2ρᵢk*ₒ,ᵢ);   d*ᵢ = Dᵢ/[1 + C_d²(2zᵢ + zᵢ²)]¹ᐟ⁴",
+          16
+        ]
+      ],
+      "left": [
+        "Command and bounds",
+        "uᶜᵢ = clip(((d*ᵢ/(Dᵢγ))² − fₘᵢₙ) /\n(1 − fₘᵢₙ), 0, 1). Only controlled, connected branches are resized."
+      ],
+      "right": [
+        "Targets are not guarantees",
+        "If θᵢ ≤ 0, use ΔTₜ and flag Qᵢ > 0 as unreachable. Set ṁᵈᵢ = 0 when disconnected. A.5 checks actual temperatures."
+      ],
+      "call": "Defaults: Tₛₑₜ = 72°C; ΔTₜ = 15 K; f_flow = 0.15; kₚ = 0.025/K; control interval = 2 s.",
+      "source": "Implementation: dynamic/control.py::thermal_demand; dynamic/hydraulic.py::network_positions.",
+      "notes": "This is controller=\"optimized\", the current network-balanced sizing mode. It is not the unused local size_positions helper and is not a global transient optimum. Q_i is heat into the modeled liquid-cooled solid, obtained from electrical-equivalent workload times liquid fraction. Base thermal demand is shared by fixed and active simulations and by demand-following pump control. The sizing target is additionally multiplied by a nonnegative measured-temperature trim limited to 100 percent. The temperature measurement is sampled with configured bias and seeded Gaussian noise and then held; default sampling is 2 s, bias zero, noise standard deviation 0.1 K. At control updates, evaluate all live positive-target rack paths with all controlled valves fully open; uncontrolled branches retain passive geometry. These paths include full-open orifice loss, valve body and service QD loss. H* is maximum rack path loss, excluding common external loss; adding the same external loss does not change path balancing. Only live controlled branches are inverted to new commands; other openings are retained. The inverse bore equation is exactly orifices.bore_from_coefficient. Clip normalized opening to [0,1] and then A.1 applies finite actuator dynamics. Bounds and uncontrolled branches can prevent exact target realization. If no live positive targets exist, retain openings. A nonpositive available rise is replaced by target_rise_K before computing demand, with an unreachable flag for positive heat. At zero load a configured minimum reference-flow fraction may remain. These targets do not enforce hard transient thermal limits."
+    },
+    "16": {
+      "title": "A.4 Pump–Network Operating Point",
+      "process": "A.4  Solve flow; update speed",
+      "inp": "Actual u, speed n, connection χ\nPump curve + rack/external losses",
+      "out": "Actual ṁᵢ, qᵣ, Δpₚ\nNext-step pump speed n⁺",
+      "eq": [
+        [
+          "qᵣ = Σᵢ ṁᵢ/ρₛ;   Δpₚ = p₀n² − b(Nᵣqᵣ)² = Δp_ext + Lᵢ   (live i)",
+          16
+        ],
+        [
+          "b = (p₀ − pᵣₐₜₑd)/qᵣₐₜₑd²;   r = maxᵢ[ṁᵈᵢ / max(ṁᵢ,10⁻¹⁰)]",
+          16
+        ],
+        [
+          "nᶜ = clip[n · clip(r, 0.5, 1.5), nₘᵢₙ, nₘₐₓ]",
+          18
+        ],
+        [
+          "n⁺ = n + (nᶜ − n)[1 − exp(−Δt/τₚ)]",
+          19
+        ]
+      ],
+      "left": [
+        "Controlled versus solved",
+        "Pump speed n is controlled; rack flow qᵣ is solved, not independently prescribed. Nᵣ is racks served by the pump."
+      ],
+      "right": [
+        "Pump modes and bounds",
+        "Demand mode shown; r uses positive demands (r = 0 if none). Defaults: n ∈ [0.2,1], τₚ = 10 s. Both designs use the same mode."
+      ],
+      "call": "Hydraulics are quasi-steady at each timestep. Disconnected branches have ṁ = 0; solve every live path.",
+      "source": "Implementation: dynamic/hydraulic.py::operating_point; dynamic/pump.py::update; cdu.py::pump_head.",
+      "notes": "The pressure equation uses rack inlet density rho_s to convert mass flow to per-rack volumetric flow. The CDU curve uses total served-rack volume flow N_r*q_r. External loss is evaluated from one modeled rack flow, as in operating_point.extra; pump power on A.6 is per-rack allocation using the same head. The default single rack has N_r=1. The pump curve is an assumed quadratic fitted from shutoff and rated available head, not a certified measured curve. The nonlinear network solver uses root then nonnegative least squares fallback and requires pressure closure <=0.1 Pa. Pump update occurs after the hydraulic/thermal sample, so n-plus acts next timestep. Demand mode tracks the largest target/actual branch-flow ratio. Constant-speed mode sets desired n to reference_speed; constant-dp sets desired n to n*sqrt(reference_head/max(actual_head,1 Pa)). All modes clip desired speed then apply the same exponential lag. Pump lag fault multiplies tau by 10. Pump disabled gives zero speed/flow/pump electricity. No explicit independent pump slew cap is implemented. A service connection chi between zero and one adds a QD restriction; chi=0 excludes the branch. Powered shut-valve faults must not be confused with power-off disconnected service trays. No flow, head, or temperature guarantee follows from the speed clipping."
+    },
+    "17": {
+      "title": "A.5 Transient Tray Temperatures",
+      "process": "A.5  Implicit two-node step",
+      "inp": "Qᵢʲ, actual ṁᵢʲ; previous Tₛ, T_f\nRᵢ, Cₛ,ᵢ, C_f, cₚ, Tᵢₙ, Δt",
+      "out": "Solid Tₛ,ᵢʲ; coolant T_f,ᵢʲ\nRemoved heat + storage residual",
+      "eq": [
+        [
+          "Cₛ,ᵢ(Tₛ,ᵢʲ − Tₛ,ᵢʲ⁻¹)/Δt = Qᵢʲ − (Tₛ,ᵢʲ − T_f,ᵢʲ)/Rᵢ",
+          18
+        ],
+        [
+          "C_f(T_f,ᵢʲ − T_f,ᵢʲ⁻¹)/Δt = (Tₛ,ᵢʲ − T_f,ᵢʲ)/Rᵢ − ṁᵢʲcₚ(T_f,ᵢʲ − Tᵢₙ)",
+          16
+        ],
+        [
+          "Qᵢʲ = Q̇_removed,ᵢʲ + [Cₛ,ᵢΔTₛ,ᵢ + C_fΔT_f,ᵢ]/Δt",
+          18
+        ]
+      ],
+      "left": [
+        "State and initial condition",
+        "Tₛ is an equivalent tray solid, not chip junction temperature. T_f is mixed coolant outlet. Both start at fixed-baseline equilibrium."
+      ],
+      "right": [
+        "Fixed thermal assumptions",
+        "Cₛ: compute 12,000; switch 4,000 J/K.\nR: 0.004 / 0.012 K/W; C_f = 1,200 J/K.\ncₚ = cₚ(Tᵢₙ), constant during the run."
+      ],
+      "call": "Screen connected trays at every sample: Tₛ ≤ 80°C and T_f ≤ 65°C (entered model limits).",
+      "source": "Implementation: dynamic/thermal.py::advance; dynamic/simulation.py::simulate / summarize.",
+      "notes": "These are the backward-Euler equations actually solved by advance(), not just continuous-time governing equations. For each tray set G=1/R, w=mass*cp, a=Cs/dt+G, b=-G, d=Cf/dt+G+w, rhs1=Cs/dt*Ts_previous+Q_current, rhs2=Cf/dt*Tf_previous+w*Tin. Solve Ts=(rhs1*d-b*rhs2)/(a*d-b*b); Tf=(a*rhs2-b*rhs1)/(a*d-b*b). Heat removed is w*(Tf-Tin). The storage equation is the sum of both discrete balances. j=0 is initialized without a thermal advance. Both designs use the fixed-branch hydraulic initial condition and common starting temperatures: Tf0=Tin+Q0/(mass0*cp), Ts0=Tf0+R*Q0 when pump is enabled; disabled-pump initialization uses Tin. cp is constant at inlet within the dynamic run; this is not the temperature-dependent enthalpy solver used in the static sizing study. Frozen rho and mu are separately described on A.2. Tin is externally maintained, not a dynamic CDU output. No terminal-state equality is enforced. Residuals check numerical conservation, not experimental validation. Stored heat can persist after disconnection, but thermal summary checks mask disconnected trays. The hard thermal screen covers all connected sampled temperatures, including initialization; report failures instead of implying enforced safety. 80 and 65 degrees C are configured screening limits, not verified chip junction specifications."
+    },
+    "18": {
+      "title": "A.6 Pump & Auxiliary Energy",
+      "process": "A.6  Integrate electrical use",
+      "inp": "Actual Δpₚ, qᵣ; valve movement\nη + actuator/electronics power",
+      "out": "Pump Eₚ; auxiliary E_aux\nPump savings %; net savings W",
+      "eq": [
+        [
+          "Pₚʲ = max(0, Δpₚʲ)qᵣʲ/η;   P_auxʲ = Pₚʲ + Pᵥʲ",
+          19
+        ],
+        [
+          "Pᵥʲ = Σᵢ∈controlled [P_run if moving; P_hold otherwise] + P_elec",
+          16
+        ],
+        [
+          "Eₚ = Δt Σʲ₌₁ᴺ Pₚʲ / (3.6 × 10⁶);   E_aux = Δt Σʲ₌₁ᴺ P_auxʲ / (3.6 × 10⁶)",
+          15
+        ],
+        [
+          "Sₚ = 100(1 − Eₚ,active/Eₚ,fixed);   ΔP_net = P̄_aux,fixed − P̄_aux,active",
+          16
+        ]
+      ],
+      "left": [
+        "Energy and averaging",
+        "E in kWh; P in W; Δt in s. Right-endpoint sum excludes j = 0. P̄ = (Δt/t_f)Σʲ₌₁ᴺ Pʲ; t_f = NΔt."
+      ],
+      "right": [
+        "Fixed assumptions",
+        "η = 0.60; P_run = 1.5 W/valve;\nP_hold = 0.4 W/valve; P_elec = 5 W.\nFixed design has Pᵥ = 0."
+      ],
+      "call": "Pump savings and net auxiliary savings are different. The A.7 score uses average auxiliary power.",
+      "source": "Implementation: dynamic/simulation.py::simulate / summarize / run_comparison; settings.py.",
+      "notes": "Pump electricity uses actual pump head and actual per-rack flow at each sample. Where multiple identical racks are served, this is per-rack allocation, not total CDU power. Moving means absolute actual opening change >1e-8 during the step. Valve running/holding power is summed over controlled branches, including controlled service-disconnected branches, plus electronics power for any active run. Fixed and locked simulations have zero valve/electronics overhead. Held-active candidates still incur holding/electronics power. Energy quadrature exactly matches summarize(): sum samples 1..N times dt, divided by 3,600,000 for kWh. average_aux_W = average_pump_W + average_valve_W. Pump reduction percent uses identical-horizon average pump powers and equals the energy ratio here. It is undefined if fixed pump power is zero. Net savings percent of modeled IT = 100*net_savings_W/average_IT_W, where the electrical-equivalent tray workload is the code denominator; this is not independently measured full-rack wall power. W/kW can be derived as 1000*average_pump_W/average_IT_W but is not the implemented selection objective. No chiller/tower or dynamic HX energy is included. Same workload and initial states do not ensure identical final stored heat; the implementation has no terminal equality constraint. State this limitation if claiming long-run energy savings from a finite scenario."
+    },
+    "19": {
+      "title": "A.7 Candidate Score & Selection",
+      "process": "A.7  Compare complete runs",
+      "inp": "Fixed / dynamic / held-active runs\nThermal, tracking, energy metrics",
+      "out": "Selected design x_sel + score J\nActual trial and fallback status",
+      "eq": [
+        [
+          "e = (ṁ − ṁᵈ)/ṁᵈ;   e_RMS = √⟨e²⟩;   e_max = max|e|",
+          18
+        ],
+        [
+          "J = w_T θ + w_F e_RMS + w_M e_max + w_P P̄_aux/P_ref",
+          17
+        ],
+        [
+          "     + w_H H_peak/H_ref + w_A N_cycles/max(1,N_controlled)",
+          17
+        ],
+        [
+          "θ = max(0,Tₛ,peak − Tₛ,lim)/max(Tₛ,lim,1);   J is dimensionless",
+          15
+        ]
+      ],
+      "left": [
+        "Selection constraints",
+        "Connected Tₛ ≤ 80°C, T_f ≤ 65°C.\nNo worse than fixed: peak Tₛ, T_f, head; mean auxiliary power; RMS/worst flow error."
+      ],
+      "right": [
+        "Selected design and goal",
+        "Compare dynamic and held-active candidates; retain fixed unless eligible trial passes closure checks and J improves by >10⁻⁶."
+      ],
+      "call": "Lower score is preferred; savings are reported separately. Fixed fallback can itself fail thermal limits.",
+      "source": "Implementation: dynamic/simulation.py::objective_score / run_comparison. Fault/diagnostic modes bypass selection.",
+      "notes": "Scope: optimized controller with failure=\"none\". This is a weighted engineering screening score, not a global optimizer or the old W/kW objective. Flow errors use only connected positive-demand tray-time samples; RMS and maximum include j=0. theta normalizes positive peak solid-temperature excess by max(chip_limit_C,1). P_ref=max(fixed average pump W,1 W); H_ref=max(fixed peak head kPa,1 kPa), with H_peak in kPa. Defaults (w_T,w_F,w_M,w_P,w_H,w_A)=(1,0.5,0.25,0.5,0.25,0.1). N_cycles equals total absolute actual opening travel over controlled branches divided by 2. First evaluate dynamic candidate and held-active candidate; among thermally passing candidates that do not worsen any protected metric by more than 1e-7, take minimum score. If no such candidate exists, keep the original dynamic candidate for the final rejection test. Final hard_pass requires six protected metrics no worse than fixed plus 1e-7, thermal_pass, pressure residual <1 Pa, node mass residual <1e-9 kg/s, energy residual <1e-5 W. Select candidate only if hard_pass and J_trial < J_fixed - optimization_fallback_tolerance (default 1e-6); otherwise return a copy of fixed with fixed_fallback status. The underlying network solve is stricter at 0.1 Pa. Baseline may itself violate temperature limits, so fallback is not proof of feasibility. Fixed, selected, original active candidate and held candidate are retained separately. Fault and nonoptimized diagnostic controllers are shown without automatic winner replacement. Additional fixed 2 mm and 3 mm switch comparison runs are not members of this automatic selection set. HX reference capacity, configured peak rack-flow screen, and 1.5 m/s header velocity advisory are reported separately, not included in hard_pass. No hard terminal thermal equality or worst-flow tolerance is imposed. Selected design is a hardware/control candidate with associated opening/speed trajectories, not an independently optimized set of total rack flows. Default fixed reference in dynamic/baseline.py freezes compute Kh=0 and switch Kh=180e6 Pa/(kg/s)^2 at the configured design point; UI can instead import the current fixed-page design. Both designs use the same heat/service histories, initial thermal state and pump-control settings."
+    }
+  }
+}

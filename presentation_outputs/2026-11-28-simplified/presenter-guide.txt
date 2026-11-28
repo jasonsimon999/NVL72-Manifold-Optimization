@@ -1,0 +1,34 @@
+PRESENTER GUIDE — TRANSIENT ACTIVE-ORIFICE MODEL
+
+Opening (about 30 seconds)
+We compare fixed orifices with dynamically controlled openings under the same changing rack heat load. The controller adjusts flow allocation, the hydraulic solver determines actual flows and pump pressure, and a two-node thermal model tracks heat storage and temperature. We then compare pump and total auxiliary energy while screening temperature, conservation and performance constraints. Active orifices are selected only when the implemented comparison rule finds an improvement.
+
+Reading slide 9
+Read across the upper row from left to right, then down and back left. The upper ovals are shared inputs. The dashed outer line is sampled temperature feedback. The yellow diamond is an end-of-run comparison, not a calculation repeated at each timestep.
+1. Inputs: geometry and component losses; frozen fluid properties; maintained inlet temperature; thermal capacities/resistances; pump and actuator settings; heat-load and connection histories; common initial temperatures; temperature and hardware bounds.
+2. A.7 sets a heat-based target flow, with a minimum-flow floor and temperature trim. It balances the target network and converts required restriction into valve-opening commands. Actual valves respond with lag, deadband and travel limits.
+3. A.1–A.3 evaluate orifice, pipe and component losses. A.4 iterates trial flows until pump pressure equals the loss of every connected path. A.1–A.3 are re-evaluated inside this hydraulic solve. The pump controller also calculates next-step speed.
+4. A.5 updates solid and coolant temperatures from actual flow and current heat load. The resulting temperature is available at the next sensor/controller sample.
+5. A.6 calculates pump electricity plus moving/holding valve and electronics power, then accumulates energy over the workload. Its inputs include the hydraulic results carried in the run history; temperature alone does not determine pumping power.
+6. At the end, compare fixed, dynamic-active and held-active candidates using identical workload, initial state and pump-control settings.
+
+What each appendix equation means
+A.1: Area is a bounded interpolation between minimum and maximum opening. Pressure loss equals the area-dependent resistance times signed mass flow squared. A larger area gives less restriction at the same flow. Detailed finite-bore loss correlation remains in the notes.
+A.2: Reynolds number identifies the flow regime. Friction blends the laminar 64/Re law with the Haaland turbulent correlation, using a linear transition between Re 2300 and 4000. Roughness matters through Haaland.
+A.3: Add supply, tray and return pressure contributions along one complete path. Parallel tray losses are not added in series; header segments carry combined branch flows.
+A.4: Available pump pressure must equal common external losses plus each connected rack path. The sum of mass flows divided by supply density gives rack volumetric flow. Actual rack flow is solved, not imposed. The pump curve uses total flow across served racks.
+A.5: Solid storage rate = incoming load minus solid-to-fluid heat. Coolant storage rate = solid-to-fluid heat minus heat carried away. The two equations are solved together with backward Euler, using new-step temperatures. Thermal mass creates the lag during a load transient.
+A.6: Pump electrical power = pressure rise × rack flow / efficiency. Sum pump plus valve/control power over time for auxiliary energy. Omit valve power for pump-only energy. The 3.6 million conversion changes joules to kWh.
+A.7: Evaluate target-flow path losses with controlled valves fully open. The largest live-path loss sets the balancing head. Add restriction only to easier controlled paths, then convert added resistance to opening. This target allocation is separate from the actual lagged hydraulic/thermal response and the final candidate-selection rule.
+
+How targets and selection work
+The base target is Q/(cp × allowed coolant rise), bounded below by a fraction of baseline flow. Allowed rise accounts for the configured rise target, outlet limit and solid-temperature target minus RQ. A nonpositive available rise is flagged as unreachable and uses the configured rise target as a fallback. Temperature feedback can increase optimized sizing demand. These targets do not guarantee temperature compliance.
+In optimized mode without injected failures, active selection requires thermal compliance and small numerical residuals: pressure <1 Pa, mass <1e-9 kg/s and thermal energy <1e-5 W. Six protected metrics must not worsen beyond tolerance: peak solid temperature, peak outlet temperature, average auxiliary power, peak pump head, RMS flow error and maximum absolute flow error. The dimensionless score J must improve by more than 1e-6. J weights normalized temperature violation, RMS and worst flow errors, auxiliary power, peak head and valve activity. This is candidate screening, not proof of a global optimum. A fixed fallback can itself fail thermal checks.
+
+Key presentation distinctions
+- Dynamic states: solid/coolant temperatures, valve opening and pump speed. Hydraulics are solved quasi-steadily; fluid inertia is not included.
+- Manipulated variables: valve commands and pump-speed commands. Geometry and reference fluid properties are fixed within a run. Time-varying heat load is an input; actual flow is an output.
+- Equivalent solid temperature is not a resolved GPU junction temperature. Inlet temperature is maintained externally; no dynamic heat-exchanger model is included.
+- The shown 80°C solid and 65°C coolant limits are configured modeling assumptions, not universal NVIDIA specifications.
+- Restricting flow alone does not prove savings. The actual product of pressure and flow, divided by efficiency, must fall; valve overhead must also be counted for net savings.
+- Gross pump savings = fixed pump energy minus active pump energy. Net auxiliary savings also subtract valve/control overhead. Use the same time horizon for both.
