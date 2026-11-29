@@ -159,6 +159,9 @@ def render(root):
     with st.expander('Facility, flow and velocity screens'):
         st.dataframe(pd.DataFrame(r['facility_screen']).astype(str),width='stretch')
         st.caption('A maintained inlet temperature requires the facility/CDU to reject actual heat; a failed rating screen invalidates that boundary assumption.')
+    st.subheader('Pump power over time · W/kW IT load')
+    show_figure(plotting.normalized_pump_history(r))
+    st.caption('Instantaneous pump power divided by instantaneous total IT electrical load. Units: W/kW IT. Valve/control power is excluded; zero-load intervals are left blank. A step in this ratio can reflect a change in IT load as well as pump power.')
     left,right=st.columns([1,1.8])
     with left:
         st.subheader('The shared network')
@@ -210,8 +213,6 @@ def render(root):
     st.dataframe(comparison_frame,hide_index=True,width='stretch',column_config={key:st.column_config.NumberColumn(format='%.2f') for key in comparison_frame.columns if key not in ('Design','Thermal screen')})
     st.caption('Savings are relative to each fixed row: positive favors active; negative favors fixed. Compare thermal screens before interpreting savings. These results do not apply the automatic fallback filter or separately retune each pump.')
     show_figure(plotting.fixed_design_comparison(r))
-    show_figure(plotting.normalized_pump_history(r))
-    st.caption('Instantaneous pump power divided by instantaneous total IT electrical load. Units: W/kW IT. Valve/control power is excluded; zero-load intervals are left blank. A step in this ratio can reflect a change in IT load as well as pump power.')
     st.download_button('Download design comparison · CSV',comparison_frame.to_csv(index=False),'fixed_active_design_comparison.csv','text/csv')
     st.subheader('Put the savings in context')
     t=r['fixed']['time_s'];heat=r['fixed']['liquid_W'].sum(axis=1)

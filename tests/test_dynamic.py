@@ -135,6 +135,7 @@ def test_new_page_renders_and_reruns():
     app.selectbox[1].select('localized')
     next(b for b in app.button if b.label=='Run fixed vs active comparison').click().run()
     assert not app.exception
+    assert any(h.value=='Pump power over time · W/kW IT load' for h in app.subheader)
     assert {'Selected design: pump reduction','Actual active trial: pump reduction'} <= {m.label for m in app.metric}
     result=app.session_state['dynamic_result'][1]
     assert result['settings']['comparison_bores_mm']==[[0.,2.]]
