@@ -133,14 +133,12 @@ def test_new_page_renders_and_reruns():
     app=AppTest.from_file(Path(__file__).resolve().parents[1]/'pages/1_Dynamic_Flow_Control.py',default_timeout=60).run()
     assert not app.exception
     app.selectbox[1].select('localized')
-    app.number_input(key='comparison_switch_1').set_value(1.8)
-    app.number_input(key='comparison_switch_2').set_value(2.7)
     next(b for b in app.button if b.label=='Run fixed vs active comparison').click().run()
     assert not app.exception
     assert {'Selected design: pump reduction','Actual active trial: pump reduction'} <= {m.label for m in app.metric}
     result=app.session_state['dynamic_result'][1]
-    assert result['settings']['comparison_bores_mm']==[[0.,1.8],[0.,2.7]]
-    assert any('2.7 mm switches' in str(frame.value) for frame in app.dataframe)
+    assert result['settings']['comparison_bores_mm']==[[0.,2.]]
+    assert any('2 mm switches' in str(frame.value) for frame in app.dataframe)
     switch=np.array(result['fixed']['kinds'])=='switch'
     np.testing.assert_allclose(result['fixed']['orifice_diameter_mm'][:,switch],1.44)
     assert app.session_state['dynamic_result'][1]['settings']['scenario']=='localized'
@@ -296,9 +294,9 @@ def test_reference_preserves_144mm_switch_bores_through_transient(short):
     np.testing.assert_allclose(r['fixed']['orifice_diameter_mm'][:,~switch],8.)
 
 
-def test_three_fixed_designs_share_events_and_preserve_bores(config,short):
+def test_two_fixed_designs_share_events_and_preserve_bores(config,short):
     r=run_comparison(config,short)
-    assert len(r['fixed_designs'])==3
+    assert len(r['fixed_designs'])==2
     for name,run in r['fixed_designs'].items():
         for key in ('time_s','liquid_W','connected','target_mass'):
             np.testing.assert_array_equal(run[key],r['fixed'][key])

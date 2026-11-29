@@ -256,7 +256,7 @@ def fixed_design_comparison(result):
     designs=dict(result['fixed_designs'])
     designs['Active trial']=result['active_candidate']
     labels=[name.replace(' / ','\n') for name in designs]
-    colors=['#667085','#4267b2','#aa7733','#008575']
+    colors=['#667085']+['#4267b2']*(len(designs)-2)+['#008575']
     fig,axes=plt.subplots(1,2,figsize=(12,4),constrained_layout=True)
     for label,color,run in zip(labels,colors,designs.values()):
         axes[0].plot(run['time_s'],run['pump_W'],label=label,color=color,lw=1.8)
@@ -267,4 +267,19 @@ def fixed_design_comparison(result):
     axes[1].barh(labels,extra,left=pump,color='#d6b56b',label='Valves + electronics')
     axes[1].set(title='Average electricity — lower is better',xlabel='W');axes[1].legend(fontsize=9)
     axes[1].spines[['top','right']].set_visible(False)
+    return fig
+
+
+def normalized_pump_history(result):
+    """Instantaneous electrical pump W per kW of total IT electrical demand."""
+    designs={**result['fixed_designs'], 'Active trial':result['active_candidate']}
+    colors=['#667085']+['#4267b2']*(len(designs)-2)+['#008575']
+    fig,ax=plt.subplots(figsize=(12,4),constrained_layout=True)
+    for (name,run),color in zip(designs.items(),colors):
+        it_kw=np.asarray(run['electrical_W']).sum(axis=1)/1000.
+        normalized=np.divide(run['pump_W'],it_kw,out=np.full(it_kw.shape,np.nan),where=it_kw>0)
+        ax.plot(run['time_s'],normalized,label=name,color=color,lw=1.8,
+                ls='-' if name=='Active trial' else '--')
+    _clean_axis(ax,'Pump power per IT load over time','W/kW IT')
+    ax.legend(fontsize=9)
     return fig
