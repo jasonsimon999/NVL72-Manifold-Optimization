@@ -133,10 +133,16 @@ def test_new_page_renders_and_reruns():
     app=AppTest.from_file(Path(__file__).resolve().parents[1]/'pages/1_Dynamic_Flow_Control.py',default_timeout=60).run()
     assert not app.exception
     app.selectbox[1].select('localized')
+    app.number_input(key='comparison_switch_1').set_value(1.8)
+    app.number_input(key='comparison_switch_2').set_value(2.7)
     next(b for b in app.button if b.label=='Run fixed vs active comparison').click().run()
     assert not app.exception
     assert {'Selected design: pump reduction','Actual active trial: pump reduction'} <= {m.label for m in app.metric}
-    assert any('3 mm switches' in str(frame.value) for frame in app.dataframe)
+    result=app.session_state['dynamic_result'][1]
+    assert result['settings']['comparison_bores_mm']==[[0.,1.8],[0.,2.7]]
+    assert any('2.7 mm switches' in str(frame.value) for frame in app.dataframe)
+    switch=np.array(result['fixed']['kinds'])=='switch'
+    np.testing.assert_allclose(result['fixed']['orifice_diameter_mm'][:,switch],1.44)
     assert app.session_state['dynamic_result'][1]['settings']['scenario']=='localized'
 
 
@@ -275,25 +281,19 @@ def test_network_sizing_ignores_disconnected_demand(config,short):
     assert np.all(np.isfinite(u))
 
 
-def test_reference_freezes_requested_switch_resistance():
+def test_reference_preserves_144mm_switch_bores_through_transient(short):
     from pathlib import Path
     from nvl72.dynamic.baseline import optimized_reference
-    from nvl72.orifices import coefficient
-    from nvl72.solver import solve
-    root=Path(__file__).resolve().parents[1]
-    c=load_config(root/'config/optimized_example.yaml')
-    c['branches']['switch']['restriction_K']=180e6
-    c['branches']['compute']['restriction_K']=0.
-    c['balancing_mode']='auto_equivalent'
-    reference=solve(c)
-    frozen=optimized_reference(root)
-    for tray in reference['trays']:
-        b=frozen['branches']['overrides'][tray['tray_id']]
-        assert b['restriction_K']==0
-        if tray['tray_type']=='compute':
-            assert b['orifice_diameter_m'] is None
-        else:
-            assert coefficient(b['orifice_diameter_m'],c['branches']['switch']['diameter_m'],tray['orifice_reference_density_kg_m3'])==pytest.approx(180e6)
+    from nvl72.rack import tray_data
+    c=optimized_reference(Path(__file__).resolve().parents[1])
+    _,kinds,_,branches=tray_data(c)
+    for kind,branch in zip(kinds,branches):
+        assert branch['restriction_K']==0.
+        assert branch['orifice_diameter_m']==(.00144 if kind=='switch' else None)
+    r=run_comparison(c,short)
+    switch=np.array(r['fixed']['kinds'])=='switch'
+    np.testing.assert_allclose(r['fixed']['orifice_diameter_mm'][:,switch],1.44)
+    np.testing.assert_allclose(r['fixed']['orifice_diameter_mm'][:,~switch],8.)
 
 
 def test_three_fixed_designs_share_events_and_preserve_bores(config,short):

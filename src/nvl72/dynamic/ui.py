@@ -38,12 +38,12 @@ def render(root):
     st.caption('1. Choose a workload → 2. Run comparison → 3. Read the result below.')
     st.caption('Engineering estimates. Tray temperatures and valve behavior need hardware validation.')
     revision=model_fingerprint(root)
-    options=['Fixed-page reference — switch restriction 180']
+    options=['Fixed reference — 1.44 mm switch orifices']
     if 'dynamic_baseline_config' in st.session_state:options.append('Current fixed-page design — unchanged')
     with st.sidebar:
         st.markdown('## Dynamic controls')
         st.caption('Choose a workload and run. Defaults are ready to use.')
-        selection=st.selectbox('Passive reference design',options,key='dynamic_reference',help='Default: the fixed-page two-class design at 120 L/min, with compute Kh=0 and switch Kh=180 million Pa/(kg/s)². Convert to fixed bores once; reuse them for all events. No per-tray reoptimization. Select Current to use an explicitly modified fixed-page design.')
+        selection=st.selectbox('Passive reference design',options,key='dynamic_reference',help='Default: 1.44 mm fixed switch orifices and no added compute orifices, at a 120 L/min reference design flow. Physical bores stay fixed for all events. Select Current to use an explicitly modified fixed-page design.')
         scenario=st.selectbox('Workload / service event',['rack_step','localized','steady','remove_several','reinstall'],key='dynamic_scenario',format_func=lambda x:{'steady':'Sustained load — no spike','rack_step':'Heat spike — all compute trays to full load','localized':'Heat spike — selected compute group','remove_several':'Service — remove three compute trays','reinstall':'Service — remove and reconnect one tray'}[x],help='Identical heat and service schedules for both designs. Full load means the configured reference power, not a verified worst-case chip specification.')
         duration=st.number_input('Simulation duration · s',60.,3600.,300.,60.,key='dynamic_duration',help='Longer runs expose actuator travel and recovery behavior.')
         with st.expander('Control strategy & pump — advanced'):
@@ -65,7 +65,7 @@ def render(root):
     with st.sidebar.expander('Baseline, coolant and CDU details'):
         st.write(f"{c['name']} · {c['coolant']['type']} · {c['rack']['supply_C']} °C supply · {c['rack']['flow_LPM']} L/min design flow")
         st.caption('Export a fixed-orifice YAML from the original page to compare a saved design. This page freezes its bores for the full transient.')
-        st.caption('The switch setting 180 means 180 million Pa/(kg/s)², not 180 kPa. Its pressure drop is Kh × mass flow² and varies during the run.')
+        st.caption('The default reference uses 1.44 mm switch orifices. Bore dimensions stay fixed; their pressure drop changes with flow.')
         upload=st.file_uploader('Import fixed design YAML',type=['yaml','yml'])
         if upload:
             try:
@@ -78,17 +78,15 @@ def render(root):
     with st.sidebar, st.form('dynamic_configuration'):
         submitted=st.form_submit_button('Run fixed vs active comparison',type='primary',use_container_width=True)
         s=dict(deepcopy(DEFAULTS),scenario=scenario,controller=controller,pump_mode=pump,duration_s=duration,electricity_per_kWh=price,cost_case=cost_case)
-        with st.expander('Fixed-design comparison presets',expanded=False):
-            preset=st.selectbox('Comparison pair',['Standard: 2 / 3 mm switches','Smaller: 1.5 / 2.5 mm switches','Larger: 2.5 / 3.5 mm switches','Custom bores'],key='comparison_preset')
-            pairs={'Standard: 2 / 3 mm switches':[[0.,2.],[0.,3.]],'Smaller: 1.5 / 2.5 mm switches':[[0.,1.5],[0.,2.5]],'Larger: 2.5 / 3.5 mm switches':[[0.,2.5],[0.,3.5]]}
-            st.caption('Current fixed hardware and the same active trial are always included. Presets have no compute orifices. For custom designs, 0 mm means no added plate; existing QD and cold-plate losses stay in place. Custom fields apply only when Custom bores is selected.')
-            custom=[]
+        with st.expander('Fixed-design comparison sizes',expanded=True):
+            st.caption('Edit either comparison below, then run. Defaults are 2 mm and 3 mm switch orifices. 0 mm means no added orifice; QD and cold-plate losses remain.')
+            comparisons=[]
             for index,default in enumerate((2.,3.),1):
-                st.markdown(f'**Custom fixed design {index}**')
-                comp=st.number_input(f'Compute bore {index} · mm (0 = none)',min_value=0.,value=0.,step=.1,key=f'comparison_compute_{index}')
-                switch=st.number_input(f'Switch bore {index} · mm (0 = none)',min_value=0.,value=default,step=.1,key=f'comparison_switch_{index}')
-                custom.append([comp,switch])
-            s['comparison_bores_mm']=pairs.get(preset,custom)
+                st.markdown(f'**Fixed comparison {index}**')
+                switch=st.number_input(f'Switch bore {index} · mm (0 = none)',min_value=0.,value=default,step=.01,format='%.2f',key=f'comparison_switch_{index}')
+                comp=st.number_input(f'Compute bore {index} · mm (0 = none)',min_value=0.,value=0.,step=.01,format='%.2f',key=f'comparison_compute_{index}')
+                comparisons.append([comp,switch])
+            s['comparison_bores_mm']=comparisons
         with st.expander('Heat spike / service timing',expanded=True):
             s['event_s']=st.number_input('Event starts · s',min_value=0.,value=min(100.,duration/3),key='dynamic_event_s')
             s['spike_s']=st.number_input('Heat spike lasts · s',min_value=1.,value=40.,key='dynamic_spike_s')
@@ -204,7 +202,7 @@ def render(root):
             ]),hide_index=True,width='stretch')
     raw=r['active_candidate']['summary'];base=r['fixed']['summary']
     st.subheader('Active versus three fixed designs')
-    st.caption('One actual active trial is compared with current fixed hardware and your two comparison presets. Bore dimensions are shown in the table; QDs and cold-plate losses remain. All use the same workload, pump policy, pressure/speed reference, limits and fluid properties. Each fixed design starts at its own equilibrium. Active starts from the current fixed baseline.')
+    st.caption('One actual active trial is compared with current fixed hardware and your two adjustable fixed comparisons. Bore dimensions are shown in the table; QDs and cold-plate losses remain. All use the same workload, pump policy, pressure/speed reference, limits and fluid properties. Each fixed design starts at its own equilibrium. Active starts from the current fixed baseline.')
     comparison_rows=[]
     for name,run in {**r['fixed_designs'],'Active trial':r['active_candidate']}.items():
         summary=run['summary'];is_active=name=='Active trial'
@@ -224,7 +222,7 @@ def render(root):
     t=r['fixed']['time_s'];heat=r['fixed']['liquid_W'].sum(axis=1)
     mean_heat=float(np.sum(heat[1:])*s['dt_s']/t[-1])/1000
     st.caption(f'Average applied liquid heat: {mean_heat:.1f} kW; peak: {heat.max()/1000:.1f} kW. Savings apply to this event history, not automatically to annual operation. Fixed hardware also uses the selected pump policy; fixed orifices do not imply fixed pump speed.')
-    st.caption('The default 180 restriction is a legacy reference, not a proven optimal fixed design for this workload. For a fair claim, commission fixed bores and pump controls against representative operating conditions, then freeze them for independent tests. Use Advanced studies → Fairness check to compare sustained 30%, 70%, and 100% loads plus short and long pulses.')
+    st.caption('The default 1.44 mm switch bore is a specified reference, not a proven optimal fixed design for this workload. For a fair claim, commission fixed bores and pump controls against representative operating conditions, then freeze them for independent tests. Use Advanced studies → Fairness check to compare sustained 30%, 70%, and 100% loads plus short and long pulses.')
 
     st.subheader('Did active cooling help?')
     raw_saving_pct=100*(base['average_pump_W']-raw['average_pump_W'])/base['average_pump_W'] if base['average_pump_W']>0 else 0.
