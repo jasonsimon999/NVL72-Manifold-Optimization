@@ -108,4 +108,4 @@ This corrects geometry/plot consistency, not the controller's pump-feasibility l
 
 Artifacts: `results/tray_order_audit/all_trays.csv`, `checks.json`, and plots. Original results screenshots need regeneration before presentation.
 
-Heatmap display follow-up: by user request, all tray heatmaps now list C18 at the top and C01 at the bottom (physical bottom-to-top). The simulated elevations and physical rack diagram remain C01 at the top and C18 at the bottom. Row labels and data use the same permutation.
+Heatmap display follow-up: restored physical top-to-bottom order at user request. All tray heatmaps show C01 at the top and C18 at the bottom, matching the simulated elevations and rack diagram. Row labels and data use the same permutation.

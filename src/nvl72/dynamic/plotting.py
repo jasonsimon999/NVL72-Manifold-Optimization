@@ -11,8 +11,8 @@ def top_to_bottom(run):
     return np.argsort(-z, kind='stable')
 
 def heatmap_order(run):
-    """Heatmap rows run bottom-to-top physically (C18 first in the default rack)."""
-    return top_to_bottom(run)[::-1]
+    """Heatmap rows follow physical top-to-bottom order (C01 first in the default rack)."""
+    return top_to_bottom(run)
 
 def time_series(result, tray=0):
     f,a=result['fixed'],result['active'];t=f['time_s']
@@ -52,7 +52,7 @@ def heatmap(result,variable='chip_C'):
     lo,hi=(finite.min(),finite.max()) if finite.size else (0,1)
     for ax,v,side in zip(axes,data,('fixed','active')):
         r=result[side];order=heatmap_order(r);im=ax.imshow(v[:,order].T,aspect='auto',origin='upper',extent=[0,r['time_s'][-1],len(r['ids'])-.5,-.5],vmin=lo,vmax=hi,cmap='viridis')
-        ax.set_yticks(range(len(r['ids'])),np.asarray(r['ids'])[order],fontsize=8);ax.set(title=side.title(),xlabel='Time · s',ylabel='Tray · physical bottom → top')
+        ax.set_yticks(range(len(r['ids'])),np.asarray(r['ids'])[order],fontsize=8);ax.set(title=side.title(),xlabel='Time · s',ylabel='Tray · physical top → bottom')
         if variable=='opening' and not np.isfinite(v).any():
             ax.text(.5,.5,'Fixed plates: no actuator position',transform=ax.transAxes,ha='center',va='center',color='#667085')
     labels={'chip_C':'Representative solid temperature · °C','flow_LPM':'Coolant flow · L/min',
