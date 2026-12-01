@@ -37,6 +37,7 @@ def render(root):
     st.caption('Test changing heat loads and tray removal. See whether adjustable orifices help.')
     st.caption('1. Choose a workload → 2. Run comparison → 3. Read the result below.')
     st.caption('Engineering estimates. Tray temperatures and valve behavior need hardware validation.')
+    st.caption('Default rack: C01 at the top, C18 at the bottom; supply inlet and return outlet at the bottom. Heatmaps show physical top-to-bottom order. Imported fixed-page designs retain their supplied geometry.')
     revision=model_fingerprint(root)
     options=['Fixed reference — approximately 1.789 mm switch orifices']
     if 'dynamic_baseline_config' in st.session_state:options.append('Current fixed-page design — unchanged')
@@ -261,6 +262,7 @@ def render(root):
         show_figure(plotting.grouped_response(r,'flow'))
         show_figure(plotting.hydraulic_history(r))
     with bore_tab:
+        if s['controller']=='optimized':st.warning('Network-balanced control sizes valves at requested target flows without first checking pump feasibility. During pump-limited events, it can over-restrict switch branches. Review actual flow, temperature and pump speed; a thermal pass is not proof of optimal control.')
         st.caption('Each line is the mean effective bore of connected trays in that group. Individual openings can differ. A jump during service may reflect a change in which trays are connected, not valve motion. Unrestricted branches use pipe ID.')
         show_figure(plotting.grouped_response(r,'bores'))
     with sweep_tab:
@@ -286,29 +288,29 @@ def render(root):
         else:st.info('Select Run design-variable sweeps to calculate the sensitivity curves and combined design map.')
     with st.expander('Individual tray diagnostics — optional'):
         st.caption('Use this only when a group summary needs further investigation.')
-        tray_detail=st.selectbox('Inspect tray',range(len(r['fixed']['ids'])),key='dynamic_detail_tray',format_func=lambda i:r['fixed']['ids'][i])
+        tray_detail=st.selectbox('Inspect tray',plotting.top_to_bottom(r['fixed']).tolist(),key='dynamic_detail_tray',format_func=lambda i:r['fixed']['ids'][i])
         show_figure(plotting.tray_audit(r,tray_detail))
     timeline,energy,reliability,explore,equations=st.tabs(['Flow & temperature','Costs','Checks','Advanced studies','Equations & help'])
     with timeline:
         show_trial=st.toggle('Show raw adaptive trial (including rejected designs)',value=True)
         view=dict(r,active=trial) if show_trial else r
         st.caption('Teal traces show '+('the raw adaptive trial.' if show_trial else 'the selected design, which may be fixed.'))
-        tray=st.selectbox('Tray to inspect',range(len(r['fixed']['ids'])),key='dynamic_tray',format_func=lambda i:r['fixed']['ids'][i])
-        st.caption('Gray dashed = passive fixed hardware · teal solid = active hardware. Electrical power traces overlap because the workload is identical. Valve position is the commanded area position, while effective orifice diameter is the hydraulic diameter used by the solver.')
+        tray=st.selectbox('Tray to inspect',plotting.top_to_bottom(r['fixed']).tolist(),key='dynamic_tray',format_func=lambda i:r['fixed']['ids'][i])
+        st.caption('Gray dashed = passive fixed hardware · teal solid = active hardware. Electrical power traces overlap because the workload is identical. Valve position is the actual lagged, rate-limited opening, not the command. Effective orifice diameter is calculated from this opening.')
         st.caption('Use the grouped charts above for the main comparison; detailed traces below are optional.')
         with st.expander('Detailed time traces',expanded=False):
             show_figure(plotting.time_series(view,tray))
         with st.expander('All tray values & heat maps'):
             variable=st.selectbox('Rack heat map',['chip_C','flow_LPM','flow_error','electrical_W','opening'],key='dynamic_heatmap',format_func=lambda x:{'chip_C':'Representative temperature · °C','flow_LPM':'Flow · L/min','flow_error':'Thermal-target error · %','electrical_W':'Electrical demand · W','opening':'Actuator position · fraction'}[x])
             show_figure(plotting.heatmap(view,variable))
-            st.dataframe(pd.DataFrame(r['active']['per_tray']),hide_index=True,width='stretch')
+            st.dataframe(pd.DataFrame(view['active']['per_tray']).sort_values('elevation_m',ascending=False),hide_index=True,width='stretch')
             if 'orifice_diameter_mm' in r['active']:
                 candidate=r.get('active_candidate',r['active'])
                 bore_frame=pd.DataFrame({'Tray':r['active']['ids'],'Fixed bore · mm':r['fixed']['orifice_diameter_mm'][-1],
                                          'Trial active bore · mm':candidate['orifice_diameter_mm'][-1],
-                                         'Displayed active bore · mm':r['active']['orifice_diameter_mm'][-1]})
-                st.dataframe(bore_frame,hide_index=True,width='stretch')
-            st.caption('Bore table shows the final timestep. Peak solid temperature is the representative thermal-node ceiling check. Flow mismatch compares actual branch mass flow with the power-derived target. Effective bore is the diameter implied by the variable area surrogate. “Trial active” is retained for audit; “displayed active” is the accepted design after the fallback rule.')
+                                         'Selected design bore · mm':r['active']['orifice_diameter_mm'][-1]})
+                st.dataframe(bore_frame.iloc[plotting.top_to_bottom(r['active'])],hide_index=True,width='stretch')
+            st.caption('Bore table shows the final timestep. Peak solid temperature is the representative thermal-node ceiling check. Flow mismatch compares actual branch mass flow with the power-derived target. Effective bore is the diameter implied by the variable area surrogate. “Trial active” is retained for audit; “selected design” is the accepted design after the fallback rule.')
     with energy:
         st.subheader('Does the pump saving survive the added hardware?')
         with st.expander('All cost calculations'):

@@ -5,6 +5,11 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Circle
 
+def top_to_bottom(run):
+    """Display actual elevation, independently of hydraulic array ordering."""
+    z = np.asarray(run.get('elevations_m', np.arange(len(run['ids']))))
+    return np.argsort(-z, kind='stable')
+
 def time_series(result, tray=0):
     f,a=result['fixed'],result['active'];t=f['time_s']
     specs=[('Rack electrical demand','kW',lambda r:r['electrical_W'].sum(axis=1)/1000),
@@ -42,8 +47,10 @@ def heatmap(result,variable='chip_C'):
     finite=np.concatenate([v[np.isfinite(v)] for v in data])
     lo,hi=(finite.min(),finite.max()) if finite.size else (0,1)
     for ax,v,side in zip(axes,data,('fixed','active')):
-        r=result[side];im=ax.imshow(v.T,aspect='auto',origin='upper',extent=[0,r['time_s'][-1],len(r['ids'])-.5,-.5],vmin=lo,vmax=hi,cmap='viridis')
-        ax.set_yticks(range(len(r['ids'])),r['ids'],fontsize=8);ax.set(title=side.title(),xlabel='Time · s')
+        r=result[side];order=top_to_bottom(r);im=ax.imshow(v[:,order].T,aspect='auto',origin='upper',extent=[0,r['time_s'][-1],len(r['ids'])-.5,-.5],vmin=lo,vmax=hi,cmap='viridis')
+        ax.set_yticks(range(len(r['ids'])),np.asarray(r['ids'])[order],fontsize=8);ax.set(title=side.title(),xlabel='Time · s',ylabel='Tray · top → bottom')
+        if variable=='opening' and not np.isfinite(v).any():
+            ax.text(.5,.5,'Fixed plates: no actuator position',transform=ax.transAxes,ha='center',va='center',color='#667085')
     labels={'chip_C':'Representative solid temperature · °C','flow_LPM':'Coolant flow · L/min',
             'flow_error':'Error relative to thermal target · %','electrical_W':'Electrical demand · W',
             'opening':'Valve opening · fraction'}
@@ -57,8 +64,9 @@ def system_snapshot(result,index):
     ax.text(1,n+1,'SUPPLY',ha='center',fontsize=10);ax.text(9,n+1,'RETURN',ha='center',fontsize=10)
     ax.add_patch(Rectangle((3,-1.8),4,1,facecolor='#243b53'));ax.text(5,-1.3,'CDU / PUMP',ha='center',va='center',color='white')
     ax.annotate('',(1,-.5),(3,-1.3),arrowprops=dict(arrowstyle='->'));ax.annotate('',(7,-1.3),(9,-.5),arrowprops=dict(arrowstyle='->'))
-    for i,id in enumerate(r['ids']):
-        y=n-1-i;connected=r['connected'][index,i]>0
+    for rank,i in enumerate(top_to_bottom(r)):
+        id=r['ids'][i]
+        y=n-1-rank;connected=r['connected'][index,i]>0
         color=('#d8eeee' if id.startswith('C') else '#e5ddf1') if connected else '#ddd'
         ax.plot([1,9],[y,y],color='#b3bec9',lw=1)
         ax.add_patch(Rectangle((3,y-.37),4,.74,facecolor=color,zorder=3))
@@ -100,8 +108,9 @@ def paired_maps(run,arrays,titles,maps):
         cmap=plt.get_cmap(cmap).with_extremes(bad='#d0d5dd')
         finite=data[np.isfinite(data)]; bound=max(np.max(abs(finite)),1e-6) if finite.size else 1.
         options=dict(vmin=-bound,vmax=bound) if 'minus' in title else {}
-        im=ax.imshow(data.T,aspect='auto',interpolation='nearest',extent=[0,run['time_s'][-1],len(run['ids'])-.5,-.5],cmap=cmap,**options)
-        ax.set_yticks(range(len(run['ids'])),run['ids'],fontsize=8)
+        order=top_to_bottom(run)
+        im=ax.imshow(data[:,order].T,aspect='auto',interpolation='nearest',extent=[0,run['time_s'][-1],len(run['ids'])-.5,-.5],cmap=cmap,**options)
+        ax.set_yticks(range(len(run['ids'])),np.asarray(run['ids'])[order],fontsize=8)
         ax.set(title=title,xlabel='Time · s');fig.colorbar(im,ax=ax,shrink=.7)
     return fig
 
@@ -116,8 +125,9 @@ def applied_loads(result):
         ax.step(t,run['electrical_W'].sum(axis=1)/1000,where='pre',color='#667085',ls='--',label='Electrical demand')
         ax.step(t,run['liquid_W'].sum(axis=1)/1000,where='pre',color='#008c95',label='Heat entering coolant')
         ax.set(title=name+' — rack load',xlabel='Time · s',ylabel='kW');ax.legend(fontsize=8);ax.grid(alpha=.15)
-        im=axes[1,col].imshow(run['liquid_W'].T/1000,aspect='auto',interpolation='nearest',extent=[t[0],t[-1],len(run['ids'])-.5,-.5],vmin=0,vmax=max(maximum,1e-9),cmap='inferno')
-        axes[1,col].set_yticks(range(len(run['ids'])),run['ids'],fontsize=8)
+        order=top_to_bottom(run)
+        im=axes[1,col].imshow(run['liquid_W'][:,order].T/1000,aspect='auto',interpolation='nearest',extent=[t[0],t[-1],len(run['ids'])-.5,-.5],vmin=0,vmax=max(maximum,1e-9),cmap='inferno')
+        axes[1,col].set_yticks(range(len(run['ids'])),np.asarray(run['ids'])[order],fontsize=8)
         axes[1,col].set(title=name+' — heat by tray',xlabel='Time · s')
     fig.colorbar(im,ax=axes[1,:],label='Applied liquid heat · kW/tray',shrink=.8)
     return fig
@@ -129,8 +139,9 @@ def fixed_active_bores(result):
     fig,axes=plt.subplots(1,2,figsize=(12,7),constrained_layout=True)
     for ax,run,name in zip(axes,runs,['Fixed bore — held for the entire run','Active bore — actual actuator response']):
         data=np.where(run['connected']>0,run['orifice_diameter_mm'],np.nan)
-        im=ax.imshow(data.T,aspect='auto',interpolation='nearest',extent=[run['time_s'][0],run['time_s'][-1],len(run['ids'])-.5,-.5],vmin=0,vmax=max(upper,1e-9),cmap=plt.get_cmap('viridis').with_extremes(bad='#d0d5dd'))
-        ax.set_yticks(range(len(run['ids'])),run['ids'],fontsize=8);ax.set(title=name,xlabel='Time · s')
+        order=top_to_bottom(run)
+        im=ax.imshow(data[:,order].T,aspect='auto',interpolation='nearest',extent=[run['time_s'][0],run['time_s'][-1],len(run['ids'])-.5,-.5],vmin=0,vmax=max(upper,1e-9),cmap=plt.get_cmap('viridis').with_extremes(bad='#d0d5dd'))
+        ax.set_yticks(range(len(run['ids'])),np.asarray(run['ids'])[order],fontsize=8);ax.set(title=name,xlabel='Time · s')
     fig.colorbar(im,ax=axes,label='Effective bore · mm',shrink=.8)
     return fig
 

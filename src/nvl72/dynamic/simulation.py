@@ -3,6 +3,7 @@ from copy import deepcopy
 import numpy as np
 from ..solver import solve
 from ..rack import tray_data
+from ..manifold import geometry
 from ..coolant import Coolant
 from ..thermal import temperatures
 from ..orifices import bore_from_coefficient
@@ -139,14 +140,15 @@ def simulate(prepared, s, controller='fixed'):
                           lag=failed and s['failure']=='pump_lag')
     result={k:np.asarray(v) for k,v in arrays.items()}
     result.update(time_s=t,electrical_W=electrical,liquid_W=power,connected=connection,
-                  controller=controller,ids=p['ids'],kinds=p['kinds'])
+                  controller=controller,ids=p['ids'],kinds=p['kinds'],
+                  elevations_m=geometry(c)[0], connection_end='bottom')
     result['flow_LPM']=result['mass']/float(ps.rho)*60000
     result['target_flow_LPM']=result['target_mass']/float(ps.rho)*60000
     result['summary']=summarize(result,s,p)
     result['summary'].update(thermal_target_unreachable=bool(result['thermal_target_unreachable'].any()),valve_actuations=actuations,valve_full_cycles=travel/2,
                              valve_travel=travel,pressure_residual_Pa=pressure_error,
                              node_mass_residual_kg_s=mass_error,energy_residual_W=energy_error)
-    result['per_tray']=[dict(tray_id=id,peak_solid_C=float(np.max(result['chip_C'][connection[:,i]>0,i])) if np.any(connection[:,i]>0) else None,
+    result['per_tray']=[dict(tray_id=id,elevation_m=float(result['elevations_m'][i]),peak_solid_C=float(np.max(result['chip_C'][connection[:,i]>0,i])) if np.any(connection[:,i]>0) else None,
                             peak_outlet_C=float(np.max(result['outlet_C'][connection[:,i]>0,i])) if np.any(connection[:,i]>0) else None,
                             peak_deltaT_K=float(np.max(result['outlet_C'][connection[:,i]>0,i])-p['inlet']) if np.any(connection[:,i]>0) else None,
                             time_above_limit_s=float(np.sum((result['chip_C'][1:,i]>s['chip_limit_C'])&(connection[1:,i]>0))*dt))

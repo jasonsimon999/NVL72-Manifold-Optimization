@@ -96,3 +96,14 @@ Default active maximum pressure residual: 6.83e-05 Pa; node mass residual: 1.94e
 ## What would improve confidence most?
 
 Measured branch/QD/cold-plate pressure curves; valve Cv versus stroke and real failure modes; pump efficiency/head map; thermal resistance versus flow and transient capacitance; measured liquid fractions; device-specific temperature/flow limits; real synchronized compute/switch workload traces; facility/CDU dynamic capacity; and vendor installation/maintenance quotes. See [model documentation](DYNAMIC_FLOW_CONTROL.md) for equations, complete limitations, sources and changed files.
+
+
+## 2026-11-30 — Physical tray numbering audit
+
+The default dynamic reference now assigns C01 to the highest elevation (1.8 m) and C18 to the lowest (1.8/27 m), with both CDU connections at the bottom. Solver arrays remain bottom-to-top; heatmaps, tray selectors and rack snapshots display top-to-bottom using exported elevations. Imported fixed-page designs retain their supplied ordering. The original fixed-page model is unchanged.
+
+Audit: 300 s, 2 s timestep, compute 70% to 100% at 100–140 s, switches at 100%, default sensor noise, plus 2 mm and 1.5 mm switch comparisons. All 108 tray/design combinations have finite, nonnegative flows and pass the assumed 80°C solid / 65°C coolant screens. Worst pressure residual: 2.20e-5 Pa; mass residual: 2.23e-16 kg/s; independently reconstructed thermal residual: 1.50e-10 W. The physical type distribution is unchanged, so aggregate results are unchanged; IDs now map to the requested physical locations.
+
+This corrects geometry/plot consistency, not the controller's pump-feasibility limitation. Network-balanced sizing still evaluates requested target flows without enforcing the pump envelope during sizing. At high load it can over-restrict switches and miss flow targets. The actual hydraulic solve respects the pump curve, and the no-regression selector retains fixed in this audit. A passing numerical balance or temperature screen is not a claim of optimal control or experimental validation.
+
+Artifacts: `results/tray_order_audit/all_trays.csv`, `checks.json`, and plots. Original results screenshots need regeneration before presentation.
