@@ -37,7 +37,7 @@ def render(root):
     st.caption('Test changing heat loads and tray removal. See whether adjustable orifices help.')
     st.caption('1. Choose a workload → 2. Run comparison → 3. Read the result below.')
     st.caption('Engineering estimates. Tray temperatures and valve behavior need hardware validation.')
-    st.caption('Default rack: C01 at the top, C18 at the bottom; supply inlet and return outlet at the bottom. Heatmaps show physical top-to-bottom order. Imported fixed-page designs retain their supplied geometry.')
+    st.caption('Default rack: C01 at the top, C18 at the bottom; supply inlet and return outlet at the bottom. Heatmaps list C18 at the top and C01 at the bottom (physical bottom-to-top); the rack diagram uses physical elevations. Imported fixed-page designs retain their supplied geometry.')
     revision=model_fingerprint(root)
     options=['Fixed reference — approximately 1.789 mm switch orifices']
     if 'dynamic_baseline_config' in st.session_state:options.append('Current fixed-page design — unchanged')

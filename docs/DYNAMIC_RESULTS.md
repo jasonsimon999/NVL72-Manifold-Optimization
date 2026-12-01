@@ -107,3 +107,5 @@ Audit: 300 s, 2 s timestep, compute 70% to 100% at 100–140 s, switches at 100%
 This corrects geometry/plot consistency, not the controller's pump-feasibility limitation. Network-balanced sizing still evaluates requested target flows without enforcing the pump envelope during sizing. At high load it can over-restrict switches and miss flow targets. The actual hydraulic solve respects the pump curve, and the no-regression selector retains fixed in this audit. A passing numerical balance or temperature screen is not a claim of optimal control or experimental validation.
 
 Artifacts: `results/tray_order_audit/all_trays.csv`, `checks.json`, and plots. Original results screenshots need regeneration before presentation.
+
+Heatmap display follow-up: by user request, all tray heatmaps now list C18 at the top and C01 at the bottom (physical bottom-to-top). The simulated elevations and physical rack diagram remain C01 at the top and C18 at the bottom. Row labels and data use the same permutation.

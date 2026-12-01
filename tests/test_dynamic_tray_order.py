@@ -32,8 +32,9 @@ def test_physical_numbering_and_conservative_relabeling():
     assert r['ids'][order[0]]=='C01' and r['ids'][order[-1]]=='C18'
     result={'fixed':r,'active':r,'active_candidate':r}
     fig=plotting.heatmap(result,'opening')
-    assert fig.axes[0].get_yticklabels()[0].get_text()=='C01'
-    np.testing.assert_allclose(np.asarray(fig.axes[0].images[0].get_array()),r['opening'][:,order].T)
+    assert fig.axes[0].get_yticklabels()[0].get_text()=='C18'
+    assert fig.axes[0].get_yticklabels()[-1].get_text()=='C01'
+    np.testing.assert_allclose(np.asarray(fig.axes[0].images[0].get_array()),r['opening'][:,order[::-1]].T)
     plt.close(fig)
     fig=plotting.system_snapshot(result,0)
     positions={t.get_text().split()[0]:t.get_position()[1] for t in fig.axes[0].texts if t.get_text().startswith(('C01 ','C18 '))}
